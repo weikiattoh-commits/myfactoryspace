@@ -119,9 +119,104 @@
         return `https://waze.com/ul?q=${encodeURIComponent(query)}`;
     }
 
+    function normalizeParkKeyForShareMatch(raw) {
+        return String(raw || '')
+            .toLowerCase()
+            .replace(/\([^)]*\)/g, ' ')
+            .replace(/[@,\-\/]+/g, ' ')
+            .replace(/\b(light\s+)?(ind[a-z]{4,9}l\s+(park|area|estate)|industrial\s+(park|area|estate)|business\s+(park|centre|center))\b/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function parkNumbersKey(str) {
+        const nums = String(str || '').match(/\d+/g);
+        return nums ? nums.join(',') : '';
+    }
+
+    function boundedEditDistance(a, b, maxDist) {
+        if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+        const prev = new Array(b.length + 1);
+        const curr = new Array(b.length + 1);
+        for (let j = 0; j <= b.length; j++) prev[j] = j;
+        for (let i = 1; i <= a.length; i++) {
+            curr[0] = i;
+            let rowMin = curr[0];
+            for (let j = 1; j <= b.length; j++) {
+                const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+                let v = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+                if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+                    v = Math.min(v, (i === 2 && j === 2 ? 0 : prev[j - 1]) + 1);
+                }
+                curr[j] = v;
+                if (v < rowMin) rowMin = v;
+            }
+            if (rowMin > maxDist) return maxDist + 1;
+            for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+        }
+        return prev[b.length];
+    }
+
+    function parksMatchForShare(parkA, parkB) {
+        const a = String(parkA || '').trim().toLowerCase();
+        const b = String(parkB || '').trim().toLowerCase();
+        if (!a || !b) return false;
+        if (a === b) return true;
+
+        const ka = normalizeParkKeyForShareMatch(a);
+        const kb = normalizeParkKeyForShareMatch(b);
+        if (!ka || !kb) return false;
+
+        // Disambiguation guards: never confuse PJ vs Shah Alam, or different numbered sections/phases
+        const hasPjA = /\bpj\b/.test(ka);
+        const hasPjB = /\bpj\b/.test(kb);
+        if (hasPjA !== hasPjB) return false;
+        const hasQualConflict = (q1, q2) => (ka.includes(q1) && kb.includes(q2)) || (ka.includes(q2) && kb.includes(q1));
+        if (hasQualConflict('pj', 'shah alam') || hasQualConflict('1', '2') || hasQualConflict('26', '27')) {
+            return false;
+        }
+        const numsA = parkNumbersKey(ka);
+        const numsB = parkNumbersKey(kb);
+        if (numsA && numsB && numsA !== numsB) return false;
+
+        if (ka === kb) return true;
+        if (ka.includes(kb) || kb.includes(ka)) return true;
+
+        // Typo-tolerant fallback for multi-word park names (e.g. transposed letters) when numbers agree
+        const compactA = ka.replace(/[^a-z0-9]/g, '');
+        const compactB = kb.replace(/[^a-z0-9]/g, '');
+        if (compactA.length >= 6 && compactB.length >= 6 && numsA === numsB) {
+            if (boundedEditDistance(compactA, compactB, 2) <= 2) return true;
+        }
+        return false;
+    }
+
+    function enrichAgentContact(agent) {
+        if (!agent) return null;
+        if ((agent.whatsapp && String(agent.whatsapp).trim()) || (agent.phone && String(agent.phone).trim())) {
+            return agent;
+        }
+        try {
+            const usersRaw = localStorage.getItem('industria_users');
+            const users = usersRaw ? JSON.parse(usersRaw) : [];
+            if (Array.isArray(users)) {
+                const linkedUser = users.find(u => u && String(u.agentId) === String(agent.id) && ((u.whatsapp && String(u.whatsapp).trim()) || (u.phone && String(u.phone).trim())));
+                if (linkedUser) {
+                    return Object.assign({}, agent, {
+                        whatsapp: agent.whatsapp || linkedUser.whatsapp || linkedUser.phone || '',
+                        phone: agent.phone || linkedUser.phone || linkedUser.whatsapp || ''
+                    });
+                }
+            }
+        } catch (e) {}
+        return agent;
+    }
+
     // Resolve assigned agent for property
+    // Priority: 1. Explicit prop.assignedAgentId -> 2. Territory Park Specialist (prop.park) -> 3. Park record agent -> 4. Title-to-park fallback -> 5. Property creator fallback (prop.createdByAgentId)
     function resolveAgentForProp(prop) {
         try {
+            if (!prop || typeof prop !== 'object') return null;
             let agents = [];
             if (Array.isArray(window.__liveAgents) && window.__liveAgents.length > 0) {
                 agents = window.__liveAgents;
@@ -131,40 +226,97 @@
             }
             if (!Array.isArray(agents) || agents.length === 0) return null;
 
-            const targetAgentId = prop.assignedAgentId || prop.createdByAgentId;
-            if (targetAgentId) {
-                const found = agents.find(a => String(a.id) === String(targetAgentId));
-                if (found) return found;
-            }
+            const getAgentParks = (a) => {
+                if (!a) return [];
+                const p1 = Array.isArray(a.parks) ? a.parks : [];
+                const p2 = Array.isArray(a.assignedParks) ? a.assignedParks : [];
+                return p1.length > 0 ? p1 : p2;
+            };
 
-            if (prop.park) {
-                const normPark = String(prop.park).trim().toLowerCase();
-                // Prefer exact match first, then normalized match via window.parksMatchNormalized
+            const findAgentByParkName = (targetPark) => {
+                if (!targetPark || !String(targetPark).trim()) return null;
+                const normPark = String(targetPark).trim().toLowerCase();
+
+                // 2a. Exact park match on agent's territory list
                 const exactMatched = agents.find(a => {
-                    const pList = Array.isArray(a.parks) ? a.parks : (Array.isArray(a.assignedParks) ? a.assignedParks : []);
-                    return pList.some(p => {
+                    return getAgentParks(a).some(p => {
                         const name = typeof p === 'string' ? p : (p && p.name ? p.name : '');
                         return name.trim().toLowerCase() === normPark;
                     });
                 });
                 if (exactMatched) return exactMatched;
 
-                if (typeof window.parksMatchNormalized === 'function') {
-                    const normMatched = agents.find(a => {
-                        const pList = Array.isArray(a.parks) ? a.parks : (Array.isArray(a.assignedParks) ? a.assignedParks : []);
-                        return pList.some(p => {
-                            const name = typeof p === 'string' ? p : (p && p.name ? p.name : '');
-                            return window.parksMatchNormalized(prop.park, name);
-                        });
+                // 2b. Normalized / typo-tolerant park match on agent's territory list
+                const normMatched = agents.find(a => {
+                    return getAgentParks(a).some(p => {
+                        const name = typeof p === 'string' ? p : (p && p.name ? p.name : '');
+                        if (!name) return false;
+                        if (parksMatchForShare(targetPark, name)) return true;
+                        if (typeof window.parksMatchNormalized === 'function' && window.parksMatchNormalized(targetPark, name)) return true;
+                        return false;
                     });
-                    if (normMatched) return normMatched;
-                }
+                });
+                if (normMatched) return normMatched;
+
+                // 2c. Check parks registry (industria_industrial_parks) in case agentId/agentName is recorded on the park object
+                try {
+                    const parksStr = localStorage.getItem('industria_industrial_parks');
+                    const parksObj = parksStr ? JSON.parse(parksStr) : null;
+                    if (parksObj && typeof parksObj === 'object') {
+                        for (const cityKey of Object.keys(parksObj)) {
+                            const list = parksObj[cityKey];
+                            if (!Array.isArray(list)) continue;
+                            const parkRec = list.find(pk => {
+                                const pkName = typeof pk === 'string' ? pk : (pk && pk.name ? pk.name : '');
+                                return pkName && parksMatchForShare(targetPark, pkName);
+                            });
+                            if (parkRec && typeof parkRec === 'object') {
+                                if (parkRec.agentId) {
+                                    const byParkAgentId = agents.find(a => a && String(a.id) === String(parkRec.agentId));
+                                    if (byParkAgentId) return byParkAgentId;
+                                }
+                                if (parkRec.agentName) {
+                                    const targetName = String(parkRec.agentName).trim().toLowerCase();
+                                    const byParkAgentName = agents.find(a => a && String(a.name || '').trim().toLowerCase() === targetName);
+                                    if (byParkAgentName) return byParkAgentName;
+                                }
+                            }
+                        }
+                    }
+                } catch (_) {}
+
+                return null;
+            };
+
+            // Priority 1: Explicitly assigned agent ID on the property
+            if (prop.assignedAgentId) {
+                const explicitAgent = agents.find(a => a && String(a.id) === String(prop.assignedAgentId));
+                if (explicitAgent) return enrichAgentContact(explicitAgent);
+            }
+
+            // Priority 2: Specialist agent assigned to this property's industrial park
+            if (prop.park) {
+                const byPark = findAgentByParkName(prop.park);
+                if (byPark) return enrichAgentContact(byPark);
+            }
+
+            // Priority 3: Fallback match via property title against assigned parks (e.g. "Tiara Square Business Park (G Floor)")
+            if (prop.title) {
+                const byTitle = findAgentByParkName(prop.title);
+                if (byTitle) return enrichAgentContact(byTitle);
+            }
+
+            // Priority 4: Only if the property's park has no assigned specialist, fall back to listing creator
+            if (prop.createdByAgentId) {
+                const byCreator = agents.find(a => a && String(a.id) === String(prop.createdByAgentId));
+                if (byCreator) return enrichAgentContact(byCreator);
             }
         } catch (e) {
             console.warn('resolveAgentForProp error:', e);
         }
         return null;
     }
+    window.resolveAgentForProp = resolveAgentForProp;
 
     // Generate tailored marketing captions for each platform
     function generatePropertyShareCaption(prop, shareUrl, platform = 'general') {
@@ -936,9 +1088,27 @@
         return 'Competitive PSF';
     }
 
+    // Helper: Resolve fallback main WhatsApp number from site settings when no agent phone is set
+    function getSiteFallbackWhatsAppPhone() {
+        try {
+            const live = window.__liveSiteSettings || null;
+            let raw = (live && (live.mainWhatsapp || live.whatsappNotificationNumber || live.phone)) || '';
+            if (!raw) {
+                const sRaw = localStorage.getItem('industria_settings');
+                const s = sRaw ? JSON.parse(sRaw) : null;
+                raw = (s && (s.mainWhatsapp || s.whatsappNotificationNumber || s.phone)) || '';
+            }
+            let clean = String(raw).replace(/\D/g, '');
+            if (clean.startsWith('0')) clean = '60' + clean.slice(1);
+            else if (clean.startsWith('1')) clean = '60' + clean;
+            if (clean) return clean;
+        } catch (_) {}
+        return '60163117162';
+    }
+
     // Helper: Clean phone number into international WhatsApp format (e.g. 60176008088)
     function getAgentCleanWhatsAppPhone(agent) {
-        if (!agent) return '60162577617';
+        if (!agent) return getSiteFallbackWhatsAppPhone();
         const raw = agent.whatsapp || agent.phone || '';
         let clean = String(raw).replace(/\D/g, '');
         if (clean.startsWith('0')) {
@@ -946,7 +1116,7 @@
         } else if (clean.startsWith('1')) {
             clean = '60' + clean;
         }
-        return clean || '60162577617';
+        return clean || getSiteFallbackWhatsAppPhone();
     }
 
     // Helper: Format agent phone into standard readable Malaysian format (e.g. +6017-600 8088)
@@ -1331,8 +1501,140 @@
         'bolt': '<svg class="brochure-svg" viewBox="0 0 448 512" fill="currentColor"><path d="M349.4 44.6c5.9-13.7 1.5-29.7-10.6-38.5s-28.6-8-39.9 1.8l-256 224c-10 8.8-13.6 22.9-8.9 35.3S50.7 288 64 288h111.5L98.6 467.4c-5.9 13.7-1.5 29.7 10.6 38.5s28.6 8 39.9-1.8l256-224c10-8.8 13.6-22.9 8.9-35.3s-16.6-20.7-30-20.7H272.5L349.4 44.6z"/></svg>',
         'arrows-up-to-line': '<svg class="brochure-svg" viewBox="0 0 448 512" fill="currentColor"><path d="M32 32C14.3 32 0 46.3 0 64S14.3 96 32 96H416c17.7 0 32-14.3 32-32s-14.3-32-32-32H32zM246.6 153.4c-12.5-12.5-32.8-12.5-45.3 0l-96 96c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 253.3V448c0 17.7 14.3 32 32 32s32-14.3 32-32V253.3l41.4 41.4c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3l-96-96z"/></svg>',
         'weight-hanging': '<svg class="brochure-svg" viewBox="0 0 512 512" fill="currentColor"><path d="M224 96a32 32 0 1 1 64 0 32 32 0 1 1 -64 0zm122.5 32c3.5-10 5.5-20.8 5.5-32c0-53-43-96-96-96s-96 43-96 96c0 11.2 1.9 22 5.5 32H120c-22 0-41.2 15-46.6 36.4l-72 288c-3.6 14.3-.4 29.5 8.7 41.2S33.2 512 48 512H464c14.8 0 28.7-6.8 37.8-18.5s12.3-26.8 8.7-41.2l-72-288C433.2 143 414 128 392 128H346.5z"/></svg>',
-        'elevator': '<svg class="brochure-svg" viewBox="0 0 512 512" fill="currentColor"><path d="M132.7 4.7c12.5-6.2 27.5-6.2 40 0l64 32c16.5 8.2 26.6 25.1 26.6 43.3V112H96V80c0-18.2 10.1-35.1 26.6-43.3l10.1-32zM352 48V160H464L352 48zM64 160C28.7 160 0 188.7 0 224V448c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V224c0-35.3-28.7-64-64-64H64zm160 96l56 72H168l56-72zm0 160l-56-72H280l-56 72z"/></svg>'
+        'elevator': '<svg class="brochure-svg" viewBox="0 0 512 512" fill="currentColor"><path d="M132.7 4.7c12.5-6.2 27.5-6.2 40 0l64 32c16.5 8.2 26.6 25.1 26.6 43.3V112H96V80c0-18.2 10.1-35.1 26.6-43.3l10.1-32zM352 48V160H464L352 48zM64 160C28.7 160 0 188.7 0 224V448c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V224c0-35.3-28.7-64-64-64H64zm160 96l56 72H168l56-72zm0 160l-56-72H280l-56 72z"/></svg>',
+        'cart-shopping': '<svg class="brochure-svg" viewBox="0 0 576 512" fill="currentColor"><path d="M0 24C0 10.7 10.7 0 24 0H69.5c22 0 41.5 12.8 50.6 32h411c26.3 0 45.5 25 38.6 50.4l-41 152.3c-8.5 31.4-37 53.3-69.5 53.3H170.7l5.4 28.5c2.2 11.3 12.1 19.5 23.6 19.5H488c13.3 0 24 10.7 24 24s-10.7 24-24 24H199.7c-34.6 0-64.3-24.6-70.7-58.5L77.4 54.5c-.7-3.8-4-6.5-7.9-6.5H24C10.7 48 0 37.3 0 24zM128 464a48 48 0 1 1 96 0 48 48 0 1 1 -96 0zm336-48a48 48 0 1 1 0 96 48 48 0 1 1 0-96z"/></svg>',
+        'utensils': '<svg class="brochure-svg" viewBox="0 0 448 512" fill="currentColor"><path d="M416 0C400 0 288 32 288 176V288c0 35.3 28.7 64 64 64h32V480c0 17.7 14.3 32 32 32s32-14.3 32-32V352 240 32c0-17.7-14.3-32-32-32zM64 16C64 7.8 57.9 1 49.7 .1S34.2 4.6 32.4 12.5L2.1 148.8C.7 155.1 0 161.5 0 167.9c0 45.9 35.1 83.6 80 87.7V480c0 17.7 14.3 32 32 32s32-14.3 32-32V255.6c44.9-4.1 80-41.8 80-87.7c0-6.4-.7-12.8-2.1-19.1L191.6 12.5c-1.8-8-9.3-13.3-17.4-12.4S160 7.8 160 16V150.2c0 5.4-4.4 9.8-9.8 9.8c-5.1 0-9.3-3.9-9.8-9L127.9 14.6C127.2 6.3 120.3 0 112 0s-15.2 6.3-15.9 14.6L83.7 151c-.5 5.1-4.7 9-9.8 9c-5.4 0-9.8-4.4-9.8-9.8V16z"/></svg>',
+        'briefcase': '<svg class="brochure-svg" viewBox="0 0 512 512" fill="currentColor"><path d="M184 48H328c4.4 0 8 3.6 8 8V96H176V56c0-4.4 3.6-8 8-8zm-56 8V96H64C28.7 96 0 124.7 0 160v96H192 320 512V160c0-35.3-28.7-64-64-64H384V56c0-30.9-25.1-56-56-56H184c-30.9 0-56 25.1-56 56zM512 288H320v32c0 17.7-14.3 32-32 32H224c-17.7 0-32-14.3-32-32V288H0V416c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V288z"/></svg>',
+        'wrench': '<svg class="brochure-svg" viewBox="0 0 512 512" fill="currentColor"><path d="M352 320c88.4 0 160-71.6 160-160c0-15.3-2.2-30.1-6.2-44.2c-3.1-10.8-16.4-13.2-24.3-5.3l-76.8 76.8c-3 3-7.1 4.7-11.3 4.7H336c-8.8 0-16-7.2-16-16V118.6c0-4.2 1.7-8.3 4.7-11.3l76.8-76.8c7.9-7.9 5.4-21.2-5.3-24.3C382.1 2.2 367.3 0 352 0C263.6 0 192 71.6 192 160c0 19.1 3.4 37.5 9.5 54.5L19.9 396.1C7.2 408.8 0 426.1 0 444.1C0 481.6 30.4 512 67.9 512c18 0 35.3-7.2 48-19.9L297.5 310.5c17 6.2 35.4 9.5 54.5 9.5zM80 408a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>',
+        'store': '<svg class="brochure-svg" viewBox="0 0 576 512" fill="currentColor"><path d="M547.6 103.8L490.3 13.1C485.2 5 476.1 0 466.4 0H109.6C99.9 0 90.8 5 85.7 13.1L28.3 103.8c-29.6 46.8-3.4 111.9 51.9 119.4c4 .5 8.1 .8 12.1 .8c26.1 0 49.3-11.4 65.2-29c15.9 17.6 39.1 29 65.2 29c26.1 0 49.3-11.4 65.2-29c15.9 17.6 39.1 29 65.2 29c26.2 0 49.3-11.4 65.2-29c16 17.6 39.1 29 65.2 29c4.1 0 8.1-.3 12.1-.8c55.5-7.4 81.8-72.5 52.1-119.4zM499.7 254.9l-.1 0c-5.3 .7-10.7 1.1-16.2 1.1c-12.4 0-24.3-1.9-35.4-5.3V384H128V250.6c-11.2 3.5-23.2 5.4-35.6 5.4c-5.5 0-11-.4-16.4-1.1l-.1 0c-4.1-.6-8.1-1.3-12-2.3V384v64c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V384 252.6c-4 1-8 1.8-12.3 2.3z"/></svg>',
+        'snowflake': '<svg class="brochure-svg" viewBox="0 0 448 512" fill="currentColor"><path d="M224 0c17.7 0 32 14.3 32 32V62.1l15-15c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9l-49 49v70.3l61.4-35.8 17.7-66.1c3.4-12.8 16.6-20.4 29.4-17s20.4 16.6 17 29.4l-5.2 19.3 23.6-13.8c15.2-8.9 34.7-3.8 43.6 11.4s3.8 34.7-11.4 43.6l-23.6 13.8 19.3 5.2c12.8 3.4 20.4 16.6 17 29.4s-16.6 20.4-29.4 17l-66.1-17.7L288 256l61.4 35.8 66.1-17.7c12.8-3.4 26 4.2 29.4 17s-4.2 26-17 29.4l-19.3 5.2 23.6 13.8c15.2 8.9 20.3 28.4 11.4 43.6s-28.4 20.3-43.6 11.4l-23.6-13.8 5.2 19.3c3.4 12.8-4.2 26-17 29.4s-26-4.2-29.4-17l-17.7-66.1L256 311.7V382l49 49c9.4 9.4 9.4 24.6 0 33.9s-24.6 9.4-33.9 0l-15-15V480c0 17.7-14.3 32-32 32s-32-14.3-32-32V449.9l-15 15c-9.4 9.4-24.6 9.4-33.9 0s-9.4-24.6 0-33.9l49-49V311.7l-61.4 35.8-17.7 66.1c-3.4 12.8-16.6 20.4-29.4 17s-20.4-16.6-17-29.4l5.2-19.3-23.6 13.8c-15.2 8.9-34.7 3.8-43.6-11.4s-3.8-34.7 11.4-43.6l23.6-13.8-19.3-5.2c-12.8-3.4-20.4-16.6-17-29.4s16.6-20.4 29.4-17l66.1 17.7L160 256 98.6 220.2 32.5 237.9c-12.8 3.4-26-4.2-29.4-17s4.2-26 17-29.4l19.3-5.2L15.8 172.5C.6 163.6-4.5 144.1 4.4 128.9s28.4-20.3 43.6-11.4l23.6 13.8-5.2-19.3c-3.4-12.8 4.2-26 17-29.4s26 4.2 29.4 17l17.7 66.1L192 200.3V130L143 81c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l15 15V32c0-17.7 14.3-32 32-32z"/></svg>',
+        'flask': '<svg class="brochure-svg" viewBox="0 0 448 512" fill="currentColor"><path d="M288 0H160 128C110.3 0 96 14.3 96 32s14.3 32 32 32V196.8c0 11.8-3.3 23.5-9.5 33.5L10.3 406.2C3.6 417.2 0 429.7 0 442.6C0 480.9 31.1 512 69.4 512H378.6c38.3 0 69.4-31.1 69.4-69.4c0-12.8-3.6-25.4-10.3-36.4L329.5 230.4c-6.2-10.1-9.5-21.7-9.5-33.5V64c17.7 0 32-14.3 32-32s-14.3-32-32-32H288zM192 196.8V64h64V196.8c0 23.7 6.6 46.9 19 67.1L309.5 320h-171L173 263.9c12.4-20.2 19-43.4 19-67.1z"/></svg>',
+        'microchip': '<svg class="brochure-svg" viewBox="0 0 512 512" fill="currentColor"><path d="M176 24c0-13.3-10.7-24-24-24s-24 10.7-24 24V64c-35.3 0-64 28.7-64 64H24c-13.3 0-24 10.7-24 24s10.7 24 24 24H64v56H24c-13.3 0-24 10.7-24 24s10.7 24 24 24H64v56H24c-13.3 0-24 10.7-24 24s10.7 24 24 24H64c0 35.3 28.7 64 64 64v40c0 13.3 10.7 24 24 24s24-10.7 24-24V448h56v40c0 13.3 10.7 24 24 24s24-10.7 24-24V448h56v40c0 13.3 10.7 24 24 24s24-10.7 24-24V448c35.3 0 64-28.7 64-64h40c13.3 0 24-10.7 24-24s-10.7-24-24-24H448V280h40c13.3 0 24-10.7 24-24s-10.7-24-24-24H448V176h40c13.3 0 24-10.7 24-24s-10.7-24-24-24H448c0-35.3-28.7-64-64-64V24c0-13.3-10.7-24-24-24s-24 10.7-24 24V64H280V24c0-13.3-10.7-24-24-24s-24 10.7-24 24V64H176V24zM160 128H352c17.7 0 32 14.3 32 32V352c0 17.7-14.3 32-32 32H160c-17.7 0-32-14.3-32-32V160c0-17.7 14.3-32 32-32zm192 32H160V352H352V160z"/></svg>',
+        'box-open': '<svg class="brochure-svg" viewBox="0 0 640 512" fill="currentColor"><path d="M58.9 42.1c3-6.1 9.6-9.6 16.3-8.7L320 64 564.8 33.4c6.7-.8 13.3 2.7 16.3 8.7l41.7 83.4c9 17.9-.6 39.6-19.8 45.1L439.6 217.3c-13.9 4-28.8-1.9-36.2-14.3L320 64 236.6 203c-7.4 12.4-22.3 18.3-36.2 14.3L37.1 170.6c-19.3-5.5-28.8-27.2-19.8-45.1L58.9 42.1zM321.1 128l54.9 91.4c14.9 24.8 44.6 36.6 72.5 28.6L576 211.6v167c0 22-15 41.2-36.4 46.6l-204.1 51c-10.2 2.6-20.9 2.6-31 0l-204.1-51C79 419.7 64 400.5 64 378.5v-167L191.6 248c27.8 8 57.6-3.8 72.5-28.6L318.9 128h2.2z"/></svg>',
+        'leaf': '<svg class="brochure-svg" viewBox="0 0 512 512" fill="currentColor"><path d="M272 96c-78.6 0-145.1 51.5-167.7 122.5c33.6-17 71.5-26.5 111.7-26.5h88c8.8 0 16 7.2 16 16s-7.2 16-16 16H288 216c-16.6 0-32.7 1.9-48.2 5.4c-25.9 5.9-50 16.4-71.4 30.7C38.3 298.8 0 364.9 0 440v16c0 13.3 10.7 24 24 24s24-10.7 24-24V440c0-48.7 20.7-92.5 53.8-123.2C121.6 392.3 190.3 448 272 448h1c132.1-.7 239-130.9 239-291.4c0-42.6-7.5-83.1-21.1-119.6c-2.6-6.9-12.7-6.6-16.2-.1C455.9 72.1 418.7 96 376 96H272z"/></svg>',
+        'ship': '<svg class="brochure-svg" viewBox="0 0 640 512" fill="currentColor"><path d="M256 16c0-8.8 7.2-16 16-16h96c8.8 0 16 7.2 16 16V64h64c26.5 0 48 21.5 48 48v89.9l60.2 19.4c17.9 5.8 27.9 24.8 22.5 42.8L544 360c-30 10.6-57.4 26.8-81.1 47.4c-11.7 10.2-29.3 10.2-41 0C398.2 386.8 369 376 338 376h-36c-31 0-60.2 10.8-83.9 31.4c-11.7 10.2-29.3 10.2-41 0C153.4 386.8 126 370.6 96 360L61.3 264.1c-5.4-18 4.6-37 22.5-42.8L144 201.9V112c0-26.5 21.5-48 48-48h64V16zM432 128H208v53.3l102.2-33c6.4-2.1 13.2-2.1 19.6 0L432 181.3V128zM16 448c37.2 0 65.4-14.3 85-27.7c13.3-9.1 30.7-9.1 44 0c19.6 13.4 47.8 27.7 85 27.7s65.4-14.3 85-27.7c13.3-9.1 30.7-9.1 44 0c19.6 13.4 47.8 27.7 85 27.7s65.4-14.3 85-27.7c13.3-9.1 30.7-9.1 44 0c12.1 8.3 28.4 17.5 47 22.6v49.1c-25.5-5-46.8-15.6-62.6-26.4c-6.8-4.6-15.6-4.6-22.4 0c-24.1 16.5-59.3 32.7-105 32.7s-80.9-16.2-105-32.7c-6.8-4.6-15.6-4.6-22.4 0c-24.1 16.5-59.3 32.7-105 32.7s-80.9-16.2-105-32.7c-6.8-4.6-15.6-4.6-22.4 0C81.8 494.4 55.5 512 16 512c-8.8 0-16-7.2-16-16V464c0-8.8 7.2-16 16-16z"/></svg>',
+        'hard-hat': '<svg class="brochure-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M10 3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v7h-4V3zm-7 11a9 9 0 0 1 5-8.06V12h8V5.94A9 9 0 0 1 21 14v2H3v-2zm-1 4h20a1 1 0 1 1 0 2H2a1 1 0 1 1 0-2z"/></svg>',
+        'shirt': '<svg class="brochure-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M9 3l-5 2.5L2 10l3.5 1.5L7 9.5V21h10V9.5l1.5 2L22 10l-2-4.5L15 3a3 3 0 0 1-6 0z"/></svg>'
     };
+
+    const DEFAULT_SUITABLE_FOR_CATEGORIES = [
+        { label: 'E-commerce & Fulfilment', icon: 'cart-shopping', builtIn: true },
+        { label: 'Warehousing & Distribution', icon: 'warehouse', builtIn: true },
+        { label: 'Manufacturing & Assembly', icon: 'gear', builtIn: true },
+        { label: 'Food & Beverage Production', icon: 'utensils', builtIn: true },
+        { label: 'Corporate Offices & Administration', icon: 'briefcase', builtIn: true },
+        { label: 'Logistics & Supply Chain Operations', icon: 'truck-fast', builtIn: true },
+        { label: 'Automotive & Engineering Workshops', icon: 'wrench', builtIn: true },
+        { label: 'Showrooms & Trade Outlets', icon: 'store', builtIn: true }
+    ];
+
+    function resolveSuitableForIconKey(label, preferredIcon) {
+        if (preferredIcon && BROCHURE_SVG_ICONS[preferredIcon]) {
+            return preferredIcon;
+        }
+        const text = String(label || '').trim().toLowerCase();
+        if (!text) return 'bullseye';
+
+        const exactBuiltIn = DEFAULT_SUITABLE_FOR_CATEGORIES.find(c => c.label.toLowerCase() === text);
+        if (exactBuiltIn) return exactBuiltIn.icon;
+
+        if (/cold|frozen|chill|reefer|ice|refrig|temp/i.test(text)) return 'snowflake';
+        if (/e-?comm|online|fulfil|marketplace|drop.?ship/i.test(text)) return 'cart-shopping';
+        if (/food|beverage|f\s*&\s*b|kitchen|halal|bak|cater|culinar|cafe|drink|snack|coffee|meat|seafood|dairy/i.test(text)) return 'utensils';
+        if (/pharma|medic|clinic|health|lab|biotech|chem|clean\s*room|cosmetic|supplement/i.test(text)) return 'flask';
+        if (/tech|data\s*cent|server|semicon|electron|robot|\bai\b|\bit\b|telecom|cloud|cyber|chip|software/i.test(text)) return 'microchip';
+        if (/auto|car|motor|vehicle|workshop|repair|service\s*cent|tyre|tire|\bev\b|bodywork|engin|machin|cnc|metal|fabricat|weld|tool/i.test(text)) return 'wrench';
+        if (/showroom|outlet|retail|gallery|boutique|mart|display|sales\s*hub|trade\s*outlet/i.test(text)) return 'store';
+        if (/office|admin|corp|hq|headquarter|studio|co-?work|call\s*cent|back.?office|management/i.test(text)) return 'briefcase';
+        if (/import|export|maritime|port|sea\s*freight|vessel|shipping|ocean/i.test(text)) return 'ship';
+        if (/logistic|supply\s*chain|freight|courier|haul|fleet|transport|delivery|truck|3pl|4pl|trading/i.test(text)) return 'truck-fast';
+        if (/warehous|storage|distrib|stock|inventor|depot|self.?storage/i.test(text)) return 'warehouse';
+        if (/packag|print|box|carton|label|parcel|mail|paper/i.test(text)) return 'box-open';
+        if (/green|solar|eco|recycl|renew|agro|agri|farm|organic|sustain|envir|bio|hydropon/i.test(text)) return 'leaf';
+        if (/construct|hardware|build|timber|wood|furnitur|carpentr|renovat|steel|cement|scaffold|contractor/i.test(text)) return 'hard-hat';
+        if (/textil|apparel|garment|fashion|cloth|laundry|fabric|sew/i.test(text)) return 'shirt';
+        if (/manufactur|assembl|factor|product|plant|process|heavy|light\s*industr|\boem\b|\bodm\b/i.test(text)) return 'gear';
+        if (/power|energy|electr|battery|grid/i.test(text)) return 'bolt';
+        if (/invest|yield|asset|capital|roi|rental\s*income/i.test(text)) return 'chart-line';
+        if (/own\s*use|own\s*business|partner|b2b|sme|owner/i.test(text)) return 'handshake';
+        if (/expan|scale|multi|group|hub/i.test(text)) return 'cubes';
+        if (/secur|vault|guard|safe|certif|compli/i.test(text)) return 'shield-halved';
+        if (/industr/i.test(text)) return 'industry';
+        return 'bullseye';
+    }
+
+    function getStoredSuitableForCatalog() {
+        const merged = DEFAULT_SUITABLE_FOR_CATEGORIES.map(item => ({ ...item }));
+        const seen = new Set(merged.map(item => item.label.toLowerCase()));
+        try {
+            const raw = localStorage.getItem('industria_suitable_for_categories');
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) {
+                    parsed.forEach(entry => {
+                        const label = typeof entry === 'string' ? entry.trim() : (entry && entry.label ? String(entry.label).trim() : '');
+                        if (!label) return;
+                        const key = label.toLowerCase();
+                        if (seen.has(key)) return;
+                        seen.add(key);
+                        const preferredIcon = typeof entry === 'object' && entry ? entry.icon : '';
+                        merged.push({
+                            label,
+                            icon: resolveSuitableForIconKey(label, preferredIcon),
+                            builtIn: false
+                        });
+                    });
+                }
+            }
+        } catch (e) {}
+        return merged;
+    }
+
+    function resolvePropertySuitableFor(prop) {
+        const catalog = getStoredSuitableForCatalog();
+        const catalogIconMap = new Map(catalog.map(c => [c.label.toLowerCase(), c.icon]));
+
+        const rawList = prop && Array.isArray(prop.suitableFor)
+            ? prop.suitableFor
+            : (prop && prop.specs && Array.isArray(prop.specs.suitableFor) ? prop.specs.suitableFor : null);
+
+        const normalized = [];
+        const seen = new Set();
+
+        if (Array.isArray(rawList) && rawList.length > 0) {
+            rawList.forEach(entry => {
+                const label = typeof entry === 'string'
+                    ? entry.trim()
+                    : (entry && entry.label ? String(entry.label).trim() : '');
+                if (!label) return;
+                const key = label.toLowerCase();
+                if (seen.has(key)) return;
+                seen.add(key);
+                const explicitIcon = (typeof entry === 'object' && entry && entry.icon) ? entry.icon : catalogIconMap.get(key);
+                normalized.push({
+                    label,
+                    icon: resolveSuitableForIconKey(label, explicitIcon)
+                });
+            });
+        }
+
+        if (normalized.length > 0) {
+            return normalized;
+        }
+
+        // Default 6 brochure highlights for legacy properties without saved suitableFor selections
+        return DEFAULT_SUITABLE_FOR_CATEGORIES.slice(0, 6).map(item => ({
+            label: item.label,
+            icon: item.icon
+        }));
+    }
+
+    if (typeof window !== 'undefined') {
+        window.BROCHURE_SVG_ICONS = BROCHURE_SVG_ICONS;
+        window.DEFAULT_SUITABLE_FOR_CATEGORIES = DEFAULT_SUITABLE_FOR_CATEGORIES;
+        window.resolveSuitableForIconKey = resolveSuitableForIconKey;
+        window._resolvePropertySuitableFor = resolvePropertySuitableFor;
+    }
 
     function cleanBrochureField(val) {
         if (val === undefined || val === null) return '';
@@ -1579,13 +1881,23 @@
 
         // Derived specs and Key Features strictly following Dashboard > Properties > Property Listing fields
         const { specBoxes, displayedChecks } = deriveBrochureListingDetails(prop, rawIntent);
+        const suitableForItems = resolvePropertySuitableFor(prop).slice(0, 12);
+        const suitableCount = suitableForItems.length;
+        const suitableLayout = suitableCount <= 4
+            ? 'grid-2'
+            : (suitableCount <= 6
+                ? 'grid-3'
+                : (suitableCount <= 8
+                    ? 'list-2'
+                    : (suitableCount <= 10 ? 'list-2-compact' : 'list-2-dense')));
 
         // Assigned Agent
         const agent = resolveAgentForProp(prop);
-        const agentName = agent ? agent.name : 'Joanne Cheong';
-        const rawAgentPhone = agent ? (agent.phone || agent.whatsapp || '016-257 7617') : '016-257 7617';
+        const fallbackPhone = getSiteFallbackWhatsAppPhone();
+        const agentName = (agent && agent.name) ? agent.name : (theme.companyName || 'MyFactorySpace Team');
+        const rawAgentPhone = agent ? (agent.phone || agent.whatsapp || fallbackPhone) : fallbackPhone;
         const agentPhone = formatAgentDisplayPhone(rawAgentPhone);
-        const agentRen = agent ? (agent.ren || 'REN 27240') : 'REN 27240';
+        const agentRen = (agent && agent.ren) ? String(agent.ren).trim() : '';
         const cleanWhatsAppPhone = getAgentCleanWhatsAppPhone(agent);
 
         // Domain & Real Public URL for QR Code & direct agent WhatsApp inquiry
@@ -1782,31 +2094,12 @@
                     <div class="brochure-suitable-header">
                         <span class="brochure-suitable-badge" style="background: ${theme.primary};">${bIcon('bullseye')} <span>SUITABLE FOR</span></span>
                     </div>
-                    <div class="brochure-suitable-grid">
+                    <div class="brochure-suitable-grid" data-layout="${suitableLayout}" data-count="${suitableCount}">
+                        ${suitableForItems.map(item => `
                         <div class="brochure-suitable-tile">
-                            <div class="brochure-suitable-icon" style="color: ${theme.primary};">${bIcon('gear')}</div>
-                            <span class="brochure-suitable-text">Manufacturer</span>
-                        </div>
-                        <div class="brochure-suitable-tile">
-                            <div class="brochure-suitable-icon" style="color: ${theme.primary};">${bIcon('warehouse')}</div>
-                            <span class="brochure-suitable-text">Warehouse Operation</span>
-                        </div>
-                        <div class="brochure-suitable-tile">
-                            <div class="brochure-suitable-icon" style="color: ${theme.primary};">${bIcon('cubes')}</div>
-                            <span class="brochure-suitable-text">Corporate Expansion</span>
-                        </div>
-                        <div class="brochure-suitable-tile">
-                            <div class="brochure-suitable-icon" style="color: ${theme.primary};">${bIcon('handshake')}</div>
-                            <span class="brochure-suitable-text">Own Business Use</span>
-                        </div>
-                        <div class="brochure-suitable-tile">
-                            <div class="brochure-suitable-icon" style="color: ${theme.primary};">${bIcon('truck-fast')}</div>
-                            <span class="brochure-suitable-text">Trading &amp; Distribution</span>
-                        </div>
-                        <div class="brochure-suitable-tile">
-                            <div class="brochure-suitable-icon" style="color: ${theme.primary};">${bIcon('chart-line')}</div>
-                            <span class="brochure-suitable-text">Industrial Investment</span>
-                        </div>
+                            <div class="brochure-suitable-icon" style="color: ${theme.primary};">${bIcon(item.icon)}</div>
+                            <span class="brochure-suitable-text">${escapeHtml(item.label)}</span>
+                        </div>`).join('')}
                     </div>
                 </div>
             </div>
@@ -1819,7 +2112,7 @@
                     </div>
                     <div class="brochure-footer-agent-info">
                         <span class="brochure-footer-agent-sub">For Viewing / WhatsApp Inquiries</span>
-                        <strong class="brochure-footer-agent-name">${escapeHtml(agentName)} &nbsp;${escapeHtml(agentPhone)} <span class="brochure-footer-agent-ren">| ${escapeHtml(agentRen)}</span></strong>
+                        <strong class="brochure-footer-agent-name">${escapeHtml(agentName)} &nbsp;${escapeHtml(agentPhone)}${agentRen ? ` <span class="brochure-footer-agent-ren">| ${escapeHtml(agentRen)}</span>` : ''}</strong>
                     </div>
                 </a>
 
@@ -1992,6 +2285,7 @@
         closePropertyShareModal();
 
         modal.classList.add('active');
+        if (typeof modal.setAttribute === 'function') modal.setAttribute('aria-hidden', 'false');
         document.body.classList.add('brochure-modal-open');
         document.body.style.overflow = 'hidden';
 
@@ -2035,6 +2329,7 @@
         const modal = document.getElementById('property-brochure-modal');
         if (modal) {
             modal.classList.remove('active');
+            if (typeof modal.setAttribute === 'function') modal.setAttribute('aria-hidden', 'true');
             document.body.classList.remove('brochure-modal-open');
             document.body.style.overflow = '';
         }

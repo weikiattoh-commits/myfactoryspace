@@ -374,7 +374,7 @@ document.addEventListener('DOMContentLoaded', () => {
             .toLowerCase()
             .replace(/\([^)]*\)/g, ' ')
             .replace(/[@,\-\/]+/g, ' ')
-            .replace(/\b(industrial\s+park|business\s+park|business\s+centre|business\s+center|industrial\s+area|industrial\s+estate|light\s+industrial\s+park)\b/g, ' ')
+            .replace(/\b(light\s+)?(ind[a-z]{4,9}l\s+(park|area|estate)|industrial\s+(park|area|estate)|business\s+(park|centre|center))\b/g, ' ')
             .replace(/\s+/g, ' ')
             .trim();
     }
@@ -387,7 +387,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const ka = normalizeParkKeyForMatch(a);
         const kb = normalizeParkKeyForMatch(b);
         if (!ka || !kb) return false;
-        if (ka === kb) return true;
         // Guard against matching "Tiong Nam PJ" with "Tiong Nam" / "Tiong Nam Shah Alam" or "i-Parc 1" with "i-Parc 2"
         const hasPjA = /\bpj\b/.test(ka);
         const hasPjB = /\bpj\b/.test(kb);
@@ -396,6 +395,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (hasQualConflict('pj', 'shah alam') || hasQualConflict('1', '2') || hasQualConflict('26', '27')) {
             return false;
         }
+        const numsA = (ka.match(/\d+/g) || []).join(',');
+        const numsB = (kb.match(/\d+/g) || []).join(',');
+        if (numsA && numsB && numsA !== numsB) return false;
+        if (ka === kb) return true;
         return ka.includes(kb) || kb.includes(ka);
     }
     window.parksMatchNormalized = parksMatchNormalized;
@@ -679,7 +682,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 await sb.ensurePublicConfigLoaded();
             }
             const prevActiveDbUrl = typeof sb.getActiveDbUrl === 'function' ? sb.getActiveDbUrl() : '';
-            const settingsKeys = ['watermark_settings', 'location_landing_settings', 'property_types_settings', 'general_settings'];
+            const settingsKeys = ['watermark_settings', 'location_landing_settings', 'property_types_settings', 'suitable_for_settings', 'general_settings'];
             let earlySettingsApplied = false;
             let switchedActiveDbDuringSync = false;
             const settingsPromise = typeof sb.fetchSiteSettingsBatch === 'function'
@@ -897,6 +900,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (typeof renderHeroPropertyTypeColumns === 'function') {
                     renderHeroPropertyTypeColumns();
                 }
+            }
+            if (Array.isArray(sbSettings.suitable_for_settings) && sbSettings.suitable_for_settings.length > 0) {
+                safeLocalStorageSet('industria_suitable_for_categories', sbSettings.suitable_for_settings);
             }
             if (!earlySettingsApplied && sbSettings.general_settings && typeof sbSettings.general_settings === 'object') {
                 window.__liveSiteSettings = sbSettings.general_settings;

@@ -1504,7 +1504,8 @@ window.IndustraSupabase = {
                     message: item.message || specs.message || '',
                     status: item.status || specs.status || 'New',
                     date: item.date || specs.date || '',
-                    timestamp: item.timestamp || specs.timestamp || ''
+                    timestamp: item.timestamp || specs.timestamp || '',
+                    createdAt: item.created_at || specs.createdAt || ''
                 };
             });
         } catch (e) {

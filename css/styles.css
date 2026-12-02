@@ -9103,18 +9103,20 @@ textarea:focus-visible {
 }
 
 .brochure-suitable-grid {
-  padding: 12px 16px 14px;
+  padding: 12px 14px 13px;
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  align-content: space-between;
-  gap: 10px 0;
+  justify-content: flex-start;
+  align-content: center;
+  gap: 8px;
   flex: 1 1 auto;
+  min-height: 0;
   box-sizing: border-box;
 }
 
 .brochure-suitable-tile {
-  width: 31.5%;
+  flex: 0 0 calc((100% - 16px) / 3);
+  width: calc((100% - 16px) / 3);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -9123,22 +9125,150 @@ textarea:focus-visible {
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
-  padding: 10px 4px;
+  padding: 9px 5px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
   box-sizing: border-box;
 }
 
 .brochure-suitable-icon {
-  font-size: 1.35rem;
+  font-size: 1.25rem;
   color: var(--brochure-primary, var(--primary, #059669));
-  margin-bottom: 4px;
+  margin-bottom: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.brochure-suitable-icon .brochure-svg {
+  width: 1.22em;
+  height: 1.22em;
+  display: block;
 }
 
 .brochure-suitable-text {
-  font-size: 0.68rem;
+  font-size: 0.63rem;
   font-weight: 700;
   color: #334155;
   line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+/* 1–4 items: spacious 2-column stacked cards */
+.brochure-suitable-grid[data-layout="grid-2"] {
+  gap: 10px;
+}
+
+.brochure-suitable-grid[data-layout="grid-2"] .brochure-suitable-tile {
+  flex: 0 0 calc((100% - 10px) / 2);
+  width: calc((100% - 10px) / 2);
+  padding: 13px 10px;
+}
+
+.brochure-suitable-grid[data-layout="grid-2"] .brochure-suitable-icon {
+  font-size: 1.48rem;
+  margin-bottom: 6px;
+}
+
+.brochure-suitable-grid[data-layout="grid-2"] .brochure-suitable-text {
+  font-size: 0.72rem;
+}
+
+/* 5–6 items: classic 3×2 balanced card grid */
+.brochure-suitable-grid[data-layout="grid-3"] .brochure-suitable-tile {
+  flex: 0 0 calc((100% - 16px) / 3);
+  width: calc((100% - 16px) / 3);
+  min-height: 82px;
+  padding: 9px 5px;
+}
+
+/* 7–8 items: sleek 2-column horizontal icon-pill cards (fits all 8 cleanly on A4) */
+.brochure-suitable-grid[data-layout="list-2"],
+.brochure-suitable-grid[data-layout="list-2-compact"],
+.brochure-suitable-grid[data-layout="list-2-dense"] {
+  padding: 9px 12px 10px;
+  gap: 6px 8px;
+  align-content: space-between;
+}
+
+.brochure-suitable-grid[data-layout="list-2"] .brochure-suitable-tile,
+.brochure-suitable-grid[data-layout="list-2-compact"] .brochure-suitable-tile,
+.brochure-suitable-grid[data-layout="list-2-dense"] .brochure-suitable-tile {
+  flex: 0 0 calc((100% - 8px) / 2);
+  width: calc((100% - 8px) / 2);
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 8px;
+  padding: 7px 8px;
+  min-height: 42px;
+}
+
+.brochure-suitable-grid[data-layout="list-2"] .brochure-suitable-icon,
+.brochure-suitable-grid[data-layout="list-2-compact"] .brochure-suitable-icon,
+.brochure-suitable-grid[data-layout="list-2-dense"] .brochure-suitable-icon {
+  margin-bottom: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  font-size: 0.88rem;
+}
+
+.brochure-suitable-grid[data-layout="list-2"] .brochure-suitable-text {
+  font-size: 0.63rem;
+  line-height: 1.18;
+}
+
+/* 9–10 items: compact 2×5 horizontal rows */
+.brochure-suitable-grid[data-layout="list-2-compact"] {
+  padding: 7px 12px 8px;
+  gap: 5px 8px;
+}
+
+.brochure-suitable-grid[data-layout="list-2-compact"] .brochure-suitable-tile {
+  padding: 5px 7px;
+  min-height: 34px;
+  gap: 7px;
+}
+
+.brochure-suitable-grid[data-layout="list-2-compact"] .brochure-suitable-icon {
+  width: 24px;
+  height: 24px;
+  font-size: 0.78rem;
+  border-radius: 6px;
+}
+
+.brochure-suitable-grid[data-layout="list-2-compact"] .brochure-suitable-text {
+  font-size: 0.59rem;
+  line-height: 1.14;
+}
+
+/* 11–12 items: dense 2×6 horizontal rows */
+.brochure-suitable-grid[data-layout="list-2-dense"] {
+  padding: 6px 12px 7px;
+  gap: 4px 8px;
+}
+
+.brochure-suitable-grid[data-layout="list-2-dense"] .brochure-suitable-tile {
+  padding: 4px 6px;
+  min-height: 29px;
+  gap: 6px;
+}
+
+.brochure-suitable-grid[data-layout="list-2-dense"] .brochure-suitable-icon {
+  width: 21px;
+  height: 21px;
+  font-size: 0.7rem;
+  border-radius: 5px;
+}
+
+.brochure-suitable-grid[data-layout="list-2-dense"] .brochure-suitable-text {
+  font-size: 0.56rem;
+  line-height: 1.1;
 }
 
 /* Footer Banner */

@@ -15,7 +15,20 @@
             localStorage.setItem(KEY, vid);
         }
 
-        var cleanPath = (location.pathname || '/').slice(0, 300);
+        var cleanPath = (location.pathname || '/');
+        try {
+            if (location.search) {
+                var sp = new URLSearchParams(location.search);
+                var kept = new URLSearchParams();
+                ['city', 'location', 'park', 'property', 'id'].forEach(function (k) {
+                    var v = sp.get(k);
+                    if (v && v.trim()) kept.set(k, v.trim().slice(0, 80));
+                });
+                var qs = kept.toString();
+                if (qs) cleanPath = cleanPath + '?' + qs;
+            }
+        } catch (qsErr) {}
+        cleanPath = cleanPath.slice(0, 300);
         var sessionKey = 'industra_vt_' + cleanPath;
         var lastLogged = Number(sessionStorage.getItem(sessionKey) || 0);
         var now = Date.now();

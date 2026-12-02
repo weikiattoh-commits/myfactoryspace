@@ -52,8 +52,8 @@
     
     <!-- Styles -->
     <link rel="preload" as="image" href="assets/branding/company_logo.png" fetchpriority="high">
-    <link rel="stylesheet" href="css/styles.css?v=121">
-    <link rel="stylesheet" href="css/dashboard.css?v=107">
+    <link rel="stylesheet" href="css/styles.css?v=122">
+    <link rel="stylesheet" href="css/dashboard.css?v=112">
 
     <!-- Corporate Branding Initializer (Zero-Flicker Synchronous Engine) -->
     <script>
@@ -362,90 +362,83 @@
                 </div>
                 
                 <!-- Analytics Summary Cards -->
-                <div class="stats-banner" style="margin-bottom: 2rem; background: transparent; padding: 0;">
+                <div class="stats-banner overview-kpi-banner">
                     <div class="stats-grid">
                         <!-- Daily Visitors Card -->
-                        <div class="stat-card" id="card-daily-visitors" style="cursor: pointer;" onclick="if(typeof setVisitorChartMode==='function'){setVisitorChartMode('daily');} var el=document.getElementById('trafficChart'); if(el) el.scrollIntoView({behavior:'smooth', block:'center'});">
-                            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 1rem;">
-                                <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(5, 150, 105, 0.12); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                        <div class="stat-card overview-kpi-card" id="card-daily-visitors" onclick="if(typeof setPerformanceRange==='function'){setPerformanceRange('24h');} var el=document.getElementById('overview-performance-section'); if(el) el.scrollIntoView({behavior:'smooth', block:'center'});">
+                            <div class="overview-kpi-head">
+                                <div class="overview-kpi-icon is-emerald">
                                     <i class="fa-solid fa-user-clock"></i>
                                 </div>
-                                <div class="badge-pill" style="color: var(--primary-dark); background: var(--primary-light); border: 1px solid var(--border-light);">
-                                    Daily Visitors
-                                </div>
+                                <div class="badge-pill overview-kpi-pill">Daily Visitors</div>
                             </div>
-                            <div style="width: 100%;">
-                                <div class="stat-number" id="metric-daily-visitors" style="font-size: 2.2rem; font-weight: 800; color: var(--text-dark); line-height: 1.1;">—</div>
-                                <div id="metric-daily-visitors-trend" style="font-size: 0.8rem; color: #64748b; font-weight: 600; margin-top: 0.5rem; display: flex; align-items: center; gap: 4px;">
+                            <div class="overview-kpi-body">
+                                <div class="stat-number" id="metric-daily-visitors">—</div>
+                                <div class="overview-kpi-trend" id="metric-daily-visitors-trend">
                                     <i class="fa-solid fa-spinner fa-spin"></i> Loading…
                                 </div>
                             </div>
                         </div>
 
                         <!-- Monthly Visitors Card -->
-                        <div class="stat-card" id="card-monthly-visitors" style="cursor: pointer;" onclick="if(typeof setVisitorChartMode==='function'){setVisitorChartMode('monthly');} var el=document.getElementById('trafficChart'); if(el) el.scrollIntoView({behavior:'smooth', block:'center'});">
-                            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 1rem;">
-                                <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                        <div class="stat-card overview-kpi-card" id="card-monthly-visitors" onclick="if(typeof setPerformanceRange==='function'){setPerformanceRange('28d');} var el=document.getElementById('overview-performance-section'); if(el) el.scrollIntoView({behavior:'smooth', block:'center'});">
+                            <div class="overview-kpi-head">
+                                <div class="overview-kpi-icon is-blue">
                                     <i class="fa-solid fa-users"></i>
                                 </div>
-                                <div class="badge-pill" style="color: var(--primary-dark); background: var(--primary-light); border: 1px solid var(--border-light);">
-                                    Monthly Visitors
-                                </div>
+                                <div class="badge-pill overview-kpi-pill">Monthly Visitors</div>
                             </div>
-                            <div style="width: 100%;">
-                                <div class="stat-number" id="metric-visitors" style="font-size: 2.2rem; font-weight: 800; color: var(--text-dark); line-height: 1.1;">—</div>
-                                <div id="metric-visitors-trend" style="font-size: 0.8rem; color: #64748b; font-weight: 600; margin-top: 0.5rem; display: flex; align-items: center; gap: 4px;">
+                            <div class="overview-kpi-body">
+                                <div class="stat-number" id="metric-visitors">—</div>
+                                <div class="overview-kpi-trend" id="metric-visitors-trend">
                                     <i class="fa-solid fa-spinner fa-spin"></i> Loading…
                                 </div>
                             </div>
                         </div>
 
-                        <div class="stat-card" style="cursor: pointer;" onclick="switchView('owner-list')">
-                            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 1rem;">
-                                <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                        <!-- Owner List Requests Card -->
+                        <div class="stat-card overview-kpi-card" onclick="switchView('owner-list')">
+                            <div class="overview-kpi-head">
+                                <div class="overview-kpi-icon is-amber">
                                     <i class="fa-solid fa-clipboard-user"></i>
                                 </div>
-                                <div class="badge-pill" style="color: var(--primary-dark); background: var(--primary-light); border: 1px solid var(--border-light);">
-                                    Owner List Requests
-                                </div>
+                                <div class="badge-pill overview-kpi-pill">Owner List</div>
                             </div>
-                            <div style="width: 100%;">
-                                <div class="stat-number" id="metric-owners" style="font-size: 2.2rem; font-weight: 800; color: var(--text-dark); line-height: 1.1;">0</div>
-                                <div style="font-size: 0.8rem; color: #d97706; font-weight: 600; margin-top: 0.5rem; display: flex; align-items: center; gap: 4px;">
+                            <div class="overview-kpi-body">
+                                <div class="stat-number" id="metric-owners">0</div>
+                                <div class="overview-kpi-trend is-warn">
                                     <i class="fa-solid fa-clock"></i> <span id="metric-owners-pending">0</span> Pending Review
                                 </div>
                             </div>
                         </div>
 
-                        <div class="stat-card" style="cursor: pointer;" onclick="switchView('leads')">
-                            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 1rem;">
-                                <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                        <!-- Lead List Inquiries Card -->
+                        <div class="stat-card overview-kpi-card" onclick="switchView('leads')">
+                            <div class="overview-kpi-head">
+                                <div class="overview-kpi-icon is-purple">
                                     <i class="fa-solid fa-address-book"></i>
                                 </div>
-                                <div class="badge-pill" style="color: var(--primary-dark); background: var(--primary-light); border: 1px solid var(--border-light);">
-                                    Lead List Inquiries
-                                </div>
+                                <div class="badge-pill overview-kpi-pill">Lead Inquiries</div>
                             </div>
-                            <div style="width: 100%;">
-                                <div class="stat-number" id="metric-leads" style="font-size: 2.2rem; font-weight: 800; color: var(--text-dark); line-height: 1.1;">0</div>
-                                <div style="font-size: 0.8rem; color: #10b981; font-weight: 600; margin-top: 0.5rem; display: flex; align-items: center; gap: 4px;">
-                                    <i class="fa-solid fa-arrow-trend-up"></i> +8% from last month
+                            <div class="overview-kpi-body">
+                                <div class="stat-number" id="metric-leads">0</div>
+                                <div class="overview-kpi-trend is-positive">
+                                    <i class="fa-solid fa-arrow-trend-up"></i> Active Pipeline
                                 </div>
                             </div>
                         </div>
 
-                        <div class="stat-card" style="cursor: pointer;" onclick="switchView('properties')">
-                            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 1rem;">
-                                <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                        <!-- Active Properties Card -->
+                        <div class="stat-card overview-kpi-card" onclick="switchView('properties')">
+                            <div class="overview-kpi-head">
+                                <div class="overview-kpi-icon is-teal">
                                     <i class="fa-solid fa-building"></i>
                                 </div>
-                                <div class="badge-pill" style="color: var(--primary-dark); background: var(--primary-light); border: 1px solid var(--border-light);">
-                                    Active Properties
-                                </div>
+                                <div class="badge-pill overview-kpi-pill">Active Properties</div>
                             </div>
-                            <div style="width: 100%;">
-                                <div class="stat-number" id="metric-properties-count" style="font-size: 2.2rem; font-weight: 800; color: var(--text-dark); line-height: 1.1;">0</div>
-                                <div style="font-size: 0.8rem; color: #10b981; font-weight: 600; margin-top: 0.5rem; display: flex; align-items: center; gap: 4px;" id="metric-properties-subtext">
+                            <div class="overview-kpi-body">
+                                <div class="stat-number" id="metric-properties-count">0</div>
+                                <div class="overview-kpi-trend is-positive" id="metric-properties-subtext">
                                     <i class="fa-solid fa-circle-check"></i> Live Assets Listed
                                 </div>
                             </div>
@@ -453,78 +446,193 @@
                     </div>
                 </div>
 
-                <div class="dashboard-grid overview-charts-grid">
-                    
-                    <!-- Leads Trend Chart Card -->
-                    <div class="card overview-chart-card">
-                        <div class="card-header overview-chart-header">
-                            <div class="card-header-title">
-                                <i class="fa-solid fa-chart-line" style="color: var(--primary);"></i>
-                                <h3>Lead List Trends</h3>
-                            </div>
-                            <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-                                <select id="chart-filter-year" class="form-control" style="width: auto; padding: 0.28rem 0.6rem; font-size: 0.82rem; border-radius: 8px;">
-                                    <option value="all">Since 2025</option>
-                                    <option value="2026">2026</option>
-                                    <option value="2025">2025</option>
-                                </select>
-                                <select id="chart-filter-city" class="form-control" style="width: auto; padding: 0.28rem 0.6rem; font-size: 0.82rem; border-radius: 8px;">
-                                    <option value="all">All Cities</option>
-                                    <option value="Petaling Jaya">Petaling Jaya</option>
-                                    <option value="Subang Jaya">Subang Jaya</option>
-                                    <option value="Shah Alam">Shah Alam</option>
-                                    <option value="Klang">Klang</option>
-                                </select>
-                                <select id="chart-filter-park" class="form-control" style="width: auto; padding: 0.28rem 0.6rem; font-size: 0.82rem; border-radius: 8px;" disabled>
-                                    <option value="all">All Parks</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="card-body overview-chart-body is-leads">
-                            <canvas id="leadsChart"></canvas>
-                        </div>
-                    </div>
-
-                    <!-- Visitor Trends Chart Card (Daily & Monthly Live Analytics) -->
-                    <div class="card overview-chart-card">
-                        <div class="card-header overview-chart-header" style="flex-wrap: wrap; gap: 0.45rem; justify-content: space-between; align-items: center;">
-                            <div class="card-header-title">
-                                <i class="fa-solid fa-chart-line" style="color: var(--primary);"></i>
-                                <h3 id="visitor-chart-heading">Daily Visitor Trends</h3>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
-                                <div class="visitor-mode-segmented" style="display: inline-flex; background: #f1f5f9; padding: 2px; border-radius: 8px; border: 1px solid var(--border-light);">
-                                    <button type="button" id="btn-visitor-mode-daily" class="btn-visitor-tab active" onclick="setVisitorChartMode('daily')">Daily</button>
-                                    <button type="button" id="btn-visitor-mode-monthly" class="btn-visitor-tab" onclick="setVisitorChartMode('monthly')">Monthly</button>
+                <!-- Unified Enterprise Performance Analytics Card (GSC-Style Interactive Toggles & Dual-Axis Chart) -->
+                <div class="gsc-performance-section" id="overview-performance-section" role="region" aria-label="Website Performance Analytics">
+                    <div class="card gsc-performance-card">
+                        <!-- Card Header matching Dashboard CRM UI -->
+                        <div class="card-header gsc-card-header">
+                            <div class="gsc-header-left">
+                                <div class="card-header-title">
+                                    <i class="fa-solid fa-chart-line" style="color: var(--primary);"></i>
+                                    <h3>Website Performance</h3>
                                 </div>
-                                <select id="visitor-daily-range-select" class="form-control" onchange="changeDailyVisitorRange(this.value)" style="width: auto; padding: 0.22rem 0.55rem; font-size: 0.78rem; border-radius: 6px; height: 28px;">
-                                    <option value="7">Last 7 Days</option>
-                                    <option value="14" selected>Last 14 Days</option>
-                                    <option value="30">Last 30 Days</option>
-                                </select>
+                                <button type="button" id="gsc-last-update" class="gsc-last-update" title="Click to refresh analytics">
+                                    Last update: Loading…
+                                </button>
+                            </div>
+
+                            <!-- Compact Enterprise Toolbar Controls -->
+                            <div class="gsc-toolbar" id="gsc-filter-toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="Performance filters" aria-controls="trafficChart">
+                                <!-- Date Range Segmented Bar -->
+                                <div class="gsc-date-segmented" role="group" aria-label="Date range">
+                                    <button type="button" class="gsc-seg-btn" data-range="24h" aria-pressed="false">
+                                        <span class="gsc-seg-check" aria-hidden="true">&#10003;</span>
+                                        <span>24h</span>
+                                    </button>
+                                    <button type="button" class="gsc-seg-btn" data-range="7d" aria-pressed="false">
+                                        <span class="gsc-seg-check" aria-hidden="true">&#10003;</span>
+                                        <span>7d</span>
+                                    </button>
+                                    <button type="button" class="gsc-seg-btn" data-range="28d" aria-pressed="false">
+                                        <span class="gsc-seg-check" aria-hidden="true">&#10003;</span>
+                                        <span>28d</span>
+                                    </button>
+                                    <button type="button" class="gsc-seg-btn" data-range="90d" aria-pressed="true">
+                                        <span class="gsc-seg-check" aria-hidden="true">&#10003;</span>
+                                        <span>3M</span>
+                                    </button>
+                                    <div class="gsc-more-wrap">
+                                        <button type="button" id="gsc-more-range-btn" class="gsc-seg-btn gsc-seg-more" aria-haspopup="menu" aria-expanded="false" aria-controls="gsc-more-range-menu">
+                                            <span class="gsc-seg-check" aria-hidden="true">&#10003;</span>
+                                            <span id="gsc-more-range-label">More</span>
+                                            <i class="fa-solid fa-caret-down gsc-caret" aria-hidden="true"></i>
+                                        </button>
+                                        <div id="gsc-more-range-menu" class="gsc-dropdown-menu" role="menu" aria-labelledby="gsc-more-range-btn" hidden>
+                                            <button type="button" role="menuitemradio" aria-checked="false" data-range="180d">Last 6 months</button>
+                                            <button type="button" role="menuitemradio" aria-checked="false" data-range="365d">Last 12 months</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <span class="gsc-toolbar-sep" role="separator" aria-orientation="vertical"></span>
+
+                                <!-- City & Park Cascading Filters (from Manage Locations / Parks) -->
+                                <div class="gsc-filter-pill" role="group" aria-label="City filter">
+                                    <label for="gsc-filter-city" class="sr-only-file-input">Filter by city</label>
+                                    <select id="gsc-filter-city" class="gsc-pill-select" aria-label="Filter by city">
+                                        <option value="all" selected>All Cities</option>
+                                        <option value="Petaling Jaya">Petaling Jaya</option>
+                                        <option value="Subang Jaya">Subang Jaya</option>
+                                        <option value="Shah Alam">Shah Alam</option>
+                                        <option value="Klang">Klang</option>
+                                    </select>
+                                </div>
+
+                                <div class="gsc-filter-pill" role="group" aria-label="Industrial park filter">
+                                    <label for="gsc-filter-park" class="sr-only-file-input">Filter by industrial park</label>
+                                    <select id="gsc-filter-park" class="gsc-pill-select" aria-label="Filter by industrial park" disabled>
+                                        <option value="all" selected>All Parks</option>
+                                    </select>
+                                </div>
+
+                                <!-- Traffic Source Pill Filter -->
+                                <div class="gsc-filter-pill" role="group" aria-label="Traffic source filter">
+                                    <label for="gsc-filter-source" class="gsc-pill-prefix">Traffic:</label>
+                                    <select id="gsc-filter-source" class="gsc-pill-select" aria-label="Filter by traffic source">
+                                        <option value="all" selected>All (Web)</option>
+                                        <option value="search">Organic Search</option>
+                                        <option value="direct">Direct</option>
+                                        <option value="social">Social &amp; WhatsApp</option>
+                                        <option value="referral">Referral</option>
+                                    </select>
+                                </div>
+
+                                <!-- Optional Page Filter Pill (toggled via + Filter) -->
+                                <div class="gsc-filter-pill gsc-page-pill" id="gsc-page-filter-pill" role="group" aria-label="Page filter" hidden>
+                                    <label for="gsc-filter-page" class="gsc-pill-prefix">Page:</label>
+                                    <select id="gsc-filter-page" class="gsc-pill-select" aria-label="Filter by website page">
+                                        <option value="all" selected>All pages</option>
+                                        <option value="home">Home (/)</option>
+                                        <option value="properties">Properties</option>
+                                        <option value="location">Locations</option>
+                                        <option value="insights">Insights</option>
+                                    </select>
+                                    <button type="button" id="gsc-remove-page-filter" class="gsc-pill-close" title="Remove page filter" aria-label="Remove page filter">&times;</button>
+                                </div>
+
+                                <!-- + Add Filter Button -->
+                                <button type="button" id="gsc-add-filter-btn" class="gsc-add-filter-btn" title="Add page filter">
+                                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                                    <span>Page</span>
+                                </button>
+
+                                <!-- Granularity Dropdown -->
+                                <div class="gsc-granularity-wrap">
+                                    <label for="gsc-granularity-select" class="sr-only-file-input">Chart interval granularity</label>
+                                    <select id="gsc-granularity-select" class="gsc-granularity-select" aria-label="Chart granularity">
+                                        <option value="hour" hidden>Hourly</option>
+                                        <option value="day" selected>Daily</option>
+                                        <option value="week">Weekly</option>
+                                        <option value="month">Monthly</option>
+                                    </select>
+                                </div>
+
+                                <!-- Refresh Action Button -->
+                                <button type="button" id="gsc-refresh-btn" class="gsc-icon-action-btn" title="Refresh live performance data" aria-label="Refresh live performance data">
+                                    <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+                                </button>
                             </div>
                         </div>
-                        <div class="card-body overview-chart-body is-visitor">
-                            <canvas id="trafficChart"></canvas>
+
+                        <!-- Symmetrical 4-Column Interactive Metric Toggle Strip -->
+                        <div class="gsc-metrics-strip" role="group" aria-label="Toggle chart metrics">
+                            <button type="button" class="gsc-metric-tile is-blue" data-metric="visitors" aria-pressed="true">
+                                <span class="gsc-tile-head">
+                                    <span class="gsc-tile-check" aria-hidden="true">
+                                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"></polyline></svg>
+                                    </span>
+                                    <span class="gsc-tile-label">Unique Visitors</span>
+                                </span>
+                                <span class="gsc-tile-value" id="gsc-val-visitors">—</span>
+                                <span class="gsc-tile-info" title="Distinct anonymous visitors across your website during the selected date range." aria-hidden="true">?</span>
+                            </button>
+
+                            <button type="button" class="gsc-metric-tile is-purple" data-metric="views" aria-pressed="true">
+                                <span class="gsc-tile-head">
+                                    <span class="gsc-tile-check" aria-hidden="true">
+                                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"></polyline></svg>
+                                    </span>
+                                    <span class="gsc-tile-label">Page Views</span>
+                                </span>
+                                <span class="gsc-tile-value" id="gsc-val-views">—</span>
+                                <span class="gsc-tile-info" title="Total public page views recorded during the selected date range." aria-hidden="true">?</span>
+                            </button>
+
+                            <button type="button" class="gsc-metric-tile is-teal" data-metric="inquiryRate" aria-pressed="false">
+                                <span class="gsc-tile-head">
+                                    <span class="gsc-tile-check" aria-hidden="true">
+                                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"></polyline></svg>
+                                    </span>
+                                    <span class="gsc-tile-label">Inquiry Rate</span>
+                                </span>
+                                <span class="gsc-tile-value" id="gsc-val-inquiryRate">0%</span>
+                                <span class="gsc-tile-info" title="Percentage of unique visitors who submitted a Lead Inquiry or Owner Listing Request." aria-hidden="true">?</span>
+                            </button>
+
+                            <button type="button" class="gsc-metric-tile is-orange" data-metric="inquiries" aria-pressed="false">
+                                <span class="gsc-tile-head">
+                                    <span class="gsc-tile-check" aria-hidden="true">
+                                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"></polyline></svg>
+                                    </span>
+                                    <span class="gsc-tile-label">Total Inquiries</span>
+                                </span>
+                                <span class="gsc-tile-value" id="gsc-val-inquiries">0</span>
+                                <span class="gsc-tile-info" title="Combined Buyer Lead Inquiries and Owner Listing Requests submitted in this period." aria-hidden="true">?</span>
+                            </button>
                         </div>
-                        <div id="visitor-chart-legend" style="padding: 0.4rem 0.9rem; border-top: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: space-between; font-size: 0.74rem; color: #64748b; background: #fafafa; border-radius: 0 0 10px 10px; flex-wrap: wrap; gap: 6px;">
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <span style="display: inline-flex; align-items: center; gap: 5px;">
-                                    <span style="width: 10px; height: 10px; border-radius: 3px; background: #059669; display: inline-block;"></span>
-                                    <span>Unique Visitors</span>
-                                </span>
-                                <span id="legend-views-pill" style="display: inline-flex; align-items: center; gap: 5px;">
-                                    <span style="width: 10px; height: 10px; border-radius: 3px; background: #0284c7; display: inline-block;"></span>
-                                    <span>Page Views</span>
-                                </span>
+
+                        <div class="gsc-chart-stage">
+                            <div class="gsc-axis-labels-row" aria-hidden="true">
+                                <span id="gsc-left-axis-label" class="gsc-axis-caption">Visitors</span>
+                                <span id="gsc-right-axis-label" class="gsc-axis-caption">Page views</span>
                             </div>
-                            <span id="visitor-chart-summary" style="font-weight: 600; color: #334155;">Loading stats…</span>
+                            <div class="gsc-chart-canvas-wrap">
+                                <canvas id="trafficChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="gsc-chart-footer">
+                            <div id="gsc-active-legend" class="gsc-active-legend"></div>
+                            <div class="gsc-footer-right">
+                                <span id="visitor-chart-summary" class="gsc-footer-summary">Loading live analytics…</span>
+                            </div>
                         </div>
                     </div>
+                    <p id="gsc-status-announcer" class="sr-only-file-input" role="status" aria-live="polite"></p>
                 </div>
 
                 <!-- Overview Summary Grid: Owner List & Lead List side by side -->
-                <div class="overview-summary-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+                <div class="overview-summary-grid">
                     
                     <!-- Recent Owner List Submissions Card -->
                     <div class="card">
@@ -5793,6 +5901,46 @@ NOTIFY pgrst, 'reload schema';</pre>
                                 </div>
                             </div>
 
+                            <!-- Card 3 (Left): SUITABLE FOR (BROCHURE HIGHLIGHTS) -->
+                            <div class="form-section-card prop-suitable-card">
+                                <div class="form-section-header">
+                                    <div class="form-section-title">
+                                        <i class="fa-solid fa-bullseye" style="color: #0284c7;"></i>
+                                        SUITABLE FOR
+                                    </div>
+                                    <div class="suitable-for-header-actions">
+                                        <span id="prop-suitable-count-badge" class="form-section-badge badge-blue">6 Selected</span>
+                                        <button type="button" id="btn-suitable-select-all" class="suitable-mini-action-btn" title="Select all categories">All</button>
+                                        <button type="button" id="btn-suitable-clear" class="suitable-mini-action-btn" title="Clear selection">Clear</button>
+                                    </div>
+                                </div>
+                                <div class="form-section-body suitable-for-body">
+                                    <fieldset class="suitable-for-fieldset">
+                                        <legend class="sr-only-file-input">Select Suitable For categories for this property brochure</legend>
+                                        <div id="prop-suitable-for-grid" class="suitable-for-picker-grid">
+                                            <!-- Category checkboxes rendered dynamically by js/dashboard.js -->
+                                        </div>
+                                    </fieldset>
+
+                                    <div class="suitable-custom-add-wrap">
+                                        <label for="propSuitableCustomInput" class="sr-only-file-input">Add a custom Suitable For category</label>
+                                        <div class="suitable-custom-input-group">
+                                            <button type="button" id="btn-suitable-icon-preview" class="suitable-icon-preview-btn" title="Auto-matched icon (click to cycle icon)" aria-label="Auto-matched icon, click to change icon">
+                                                <span id="prop-suitable-icon-preview-svg" class="suitable-icon-svg-slot" aria-hidden="true"></span>
+                                                <span id="prop-suitable-icon-mode-tag" class="suitable-icon-mode-tag">Auto</span>
+                                            </button>
+                                            <input type="text" id="propSuitableCustomInput" name="propSuitableCustomInput" class="form-control suitable-custom-input" maxlength="60" enterkeyhint="done" autocomplete="off" placeholder="Add category (e.g. Cold Chain Storage)...">
+                                            <button type="button" id="btn-suitable-add-custom" class="btn btn-sm suitable-add-btn">
+                                                <i class="fa-solid fa-plus" aria-hidden="true"></i> Add
+                                            </button>
+                                        </div>
+                                        <div class="suitable-custom-hint-row">
+                                            <span id="prop-suitable-status-msg" class="suitable-status-msg" role="status" aria-live="polite">Icons auto-generate for brochure · Best display: up to 8 items</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
                         </div>
 
                         <!-- Right Column Cards -->
@@ -7189,9 +7337,9 @@ NOTIFY pgrst, 'reload schema';</pre>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="js/supabase-client.js?v=52"></script>
+    <script src="js/supabase-client.js?v=53"></script>
     <script src="js/property-map.js?v=14"></script>
-    <script src="js/dashboard.js?v=145"></script>
+    <script src="js/dashboard.js?v=150"></script>
     <script src="js/dashboard-agents.js?v=12"></script>
     <script src="js/dashboard-ux.js?v=1"></script>
 </body>

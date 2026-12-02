@@ -330,6 +330,7 @@ function initDashboardApp() {
             'general_settings',
             'watermark_settings',
             'property_types_settings',
+            'suitable_for_settings',
             'location_landing_settings'
         ]).catch(() => {});
     }
@@ -391,7 +392,7 @@ function initDashboardApp() {
                 return resolve(true);
             }
             const s = document.createElement('script');
-            s.src = 'js/property-share.js?v=47';
+            s.src = 'js/property-share.js?v=49';
             s.onload = () => {
                 window.__propertyShareScriptReady = true;
                 resolve(true);
@@ -1693,6 +1694,417 @@ function initDashboardApp() {
     syncPropertyTypesWithSupabase();
 
     // =========================================================================
+    // SUITABLE FOR CATEGORY CATALOG & AUTO-GENERATED VECTOR ICON ENGINE
+    // Persisted automatically in Supabase `site_settings` ('suitable_for_settings')
+    // and per-property `specs.suitableFor` JSONB — zero SQL Editor changes needed.
+    // =========================================================================
+    const SUITABLE_FOR_STORAGE_KEY = 'industria_suitable_for_categories';
+    const DEFAULT_SUITABLE_FOR_CATEGORIES = [
+        { label: 'E-commerce & Fulfilment', icon: 'cart-shopping', builtIn: true },
+        { label: 'Warehousing & Distribution', icon: 'warehouse', builtIn: true },
+        { label: 'Manufacturing & Assembly', icon: 'gear', builtIn: true },
+        { label: 'Food & Beverage Production', icon: 'utensils', builtIn: true },
+        { label: 'Corporate Offices & Administration', icon: 'briefcase', builtIn: true },
+        { label: 'Logistics & Supply Chain Operations', icon: 'truck-fast', builtIn: true },
+        { label: 'Automotive & Engineering Workshops', icon: 'wrench', builtIn: true },
+        { label: 'Showrooms & Trade Outlets', icon: 'store', builtIn: true }
+    ];
+
+    const SUITABLE_FOR_ICON_SVGS = {
+        'cart-shopping': '<svg viewBox="0 0 576 512" fill="currentColor"><path d="M0 24C0 10.7 10.7 0 24 0H69.5c22 0 41.5 12.8 50.6 32h411c26.3 0 45.5 25 38.6 50.4l-41 152.3c-8.5 31.4-37 53.3-69.5 53.3H170.7l5.4 28.5c2.2 11.3 12.1 19.5 23.6 19.5H488c13.3 0 24 10.7 24 24s-10.7 24-24 24H199.7c-34.6 0-64.3-24.6-70.7-58.5L77.4 54.5c-.7-3.8-4-6.5-7.9-6.5H24C10.7 48 0 37.3 0 24zM128 464a48 48 0 1 1 96 0 48 48 0 1 1 -96 0zm336-48a48 48 0 1 1 0 96 48 48 0 1 1 0-96z"/></svg>',
+        'warehouse': '<svg viewBox="0 0 640 512" fill="currentColor"><path d="M32 32c17.7 0 32 14.3 32 32V96h512V64c0-17.7 14.3-32 32-32s32 14.3 32 32V448c0 17.7-14.3 32-32 32s-32-14.3-32-32V416H64v32c0 17.7-14.3 32-32 32s-32-14.3-32-32V64C0 46.3 14.3 32 32 32zm96 320V160c0-17.7 14.3-32 32-32h320c17.7 0 32 14.3 32 32V352H128zm64-160v128h192V192H192z"/></svg>',
+        'gear': '<svg viewBox="0 0 512 512" fill="currentColor"><path d="M495.9 166.6c3.2 8.7 .5 18.4-6.4 24.6l-43.3 39.4c1.1 8.3 1.7 16.8 1.7 25.4s-.6 17.1-1.7 25.4l43.3 39.4c6.9 6.2 9.6 15.9 6.4 24.6-4.4 11.9-9.7 23.3-15.8 34.3l-4.7 8.1c-6.6 11-14 21.4-22.1 31.2-5.9 7.2-15.7 9.6-24.5 6.8l-55.7-17.7c-13.4 10.3-28.2 18.9-44 25.4l-12.5 57.1c-2 9.1-9 16.3-18.2 17.8-13.8 2.3-28 3.5-42.5 3.5s-28.7-1.2-42.5-3.5c-9.2-1.5-16.2-8.7-18.2-17.8l-12.5-57.1c-15.8-6.5-30.6-15.1-44-25.4L83.1 425.9c-8.8 2.8-18.6 .3-24.5-6.8-8.1-9.8-15.5-20.2-22.1-31.2l-4.7-8.1c-6.1-11-11.4-22.4-15.8-34.3-3.2-8.7-.5-18.4 6.4-24.6l43.3-39.4C64.6 273.1 64 264.6 64 256s.6-17.1 1.7-25.4L22.4 191.2c-6.9-6.2-9.6-15.9-6.4-24.6 4.4-11.9 9.7-23.3 15.8-34.3l4.7-8.1c6.6-11 14-21.4 22.1-31.2 5.9-7.2 15.7-9.6 24.5-6.8l55.7 17.7c13.4-10.3 28.2-18.9 44-25.4l12.5-57.1c2-9.1 9-16.3 18.2-17.8C227.3 1.2 241.5 0 256 0s28.7 1.2 42.5 3.5c9.2 1.5 16.2 8.7 18.2 17.8l12.5 57.1c15.8 6.5 30.6 15.1 44 25.4l55.7-17.7c8.8-2.8 18.6-.3 24.5 6.8 8.1 9.8 15.5 20.2 22.1 31.2l4.7 8.1c6.1 11 11.4 22.4 15.8 34.3zM256 336a80 80 0 1 0 0-160 80 80 0 1 0 0 160z"/></svg>',
+        'utensils': '<svg viewBox="0 0 448 512" fill="currentColor"><path d="M416 0C400 0 288 32 288 176V288c0 35.3 28.7 64 64 64h32V480c0 17.7 14.3 32 32 32s32-14.3 32-32V352 240 32c0-17.7-14.3-32-32-32zM64 16C64 7.8 57.9 1 49.7 .1S34.2 4.6 32.4 12.5L2.1 148.8C.7 155.1 0 161.5 0 167.9c0 45.9 35.1 83.6 80 87.7V480c0 17.7 14.3 32 32 32s32-14.3 32-32V255.6c44.9-4.1 80-41.8 80-87.7c0-6.4-.7-12.8-2.1-19.1L191.6 12.5c-1.8-8-9.3-13.3-17.4-12.4S160 7.8 160 16V150.2c0 5.4-4.4 9.8-9.8 9.8c-5.1 0-9.3-3.9-9.8-9L127.9 14.6C127.2 6.3 120.3 0 112 0s-15.2 6.3-15.9 14.6L83.7 151c-.5 5.1-4.7 9-9.8 9c-5.4 0-9.8-4.4-9.8-9.8V16z"/></svg>',
+        'briefcase': '<svg viewBox="0 0 512 512" fill="currentColor"><path d="M184 48H328c4.4 0 8 3.6 8 8V96H176V56c0-4.4 3.6-8 8-8zm-56 8V96H64C28.7 96 0 124.7 0 160v96H192 320 512V160c0-35.3-28.7-64-64-64H384V56c0-30.9-25.1-56-56-56H184c-30.9 0-56 25.1-56 56zM512 288H320v32c0 17.7-14.3 32-32 32H224c-17.7 0-32-14.3-32-32V288H0V416c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V288z"/></svg>',
+        'truck-fast': '<svg viewBox="0 0 640 512" fill="currentColor"><path d="M624 352h-16V243.9c0-12.7-5.1-24.9-14.1-33.9L494 110.1c-9-9-21.2-14.1-33.9-14.1H416V48c0-26.5-21.5-48-48-48H112C85.5 0 64 21.5 64 48v48H16c-8.8 0-16 7.2-16 16s7.2 16 16 16h48v64H32c-8.8 0-16 7.2-16 16s7.2 16 16 16h48v64H16c-8.8 0-16 7.2-16 16s7.2 16 16 16h48v64c0 26.5 21.5 48 48 48h24c0 53 43 96 96 96s96-43 96-96h128c0 53 43 96 96 96s96-43 96-96h48c8.8 0 16-7.2 16-16v-64c0-17.7-14.3-32-32-32zM216 464c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zm304 0c-26.5 0-48-21.5-48-48s21.5-48 48-48 48 21.5 48 48-21.5 48-48 48zM464 144l96 96H464V144z"/></svg>',
+        'wrench': '<svg viewBox="0 0 512 512" fill="currentColor"><path d="M352 320c88.4 0 160-71.6 160-160c0-15.3-2.2-30.1-6.2-44.2c-3.1-10.8-16.4-13.2-24.3-5.3l-76.8 76.8c-3 3-7.1 4.7-11.3 4.7H336c-8.8 0-16-7.2-16-16V118.6c0-4.2 1.7-8.3 4.7-11.3l76.8-76.8c7.9-7.9 5.4-21.2-5.3-24.3C382.1 2.2 367.3 0 352 0C263.6 0 192 71.6 192 160c0 19.1 3.4 37.5 9.5 54.5L19.9 396.1C7.2 408.8 0 426.1 0 444.1C0 481.6 30.4 512 67.9 512c18 0 35.3-7.2 48-19.9L297.5 310.5c17 6.2 35.4 9.5 54.5 9.5zM80 408a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg>',
+        'store': '<svg viewBox="0 0 576 512" fill="currentColor"><path d="M547.6 103.8L490.3 13.1C485.2 5 476.1 0 466.4 0H109.6C99.9 0 90.8 5 85.7 13.1L28.3 103.8c-29.6 46.8-3.4 111.9 51.9 119.4c4 .5 8.1 .8 12.1 .8c26.1 0 49.3-11.4 65.2-29c15.9 17.6 39.1 29 65.2 29c26.1 0 49.3-11.4 65.2-29c15.9 17.6 39.1 29 65.2 29c26.2 0 49.3-11.4 65.2-29c16 17.6 39.1 29 65.2 29c4.1 0 8.1-.3 12.1-.8c55.5-7.4 81.8-72.5 52.1-119.4zM499.7 254.9l-.1 0c-5.3 .7-10.7 1.1-16.2 1.1c-12.4 0-24.3-1.9-35.4-5.3V384H128V250.6c-11.2 3.5-23.2 5.4-35.6 5.4c-5.5 0-11-.4-16.4-1.1l-.1 0c-4.1-.6-8.1-1.3-12-2.3V384v64c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V384 252.6c-4 1-8 1.8-12.3 2.3z"/></svg>',
+        'snowflake': '<svg viewBox="0 0 448 512" fill="currentColor"><path d="M224 0c17.7 0 32 14.3 32 32V62.1l15-15c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9l-49 49v70.3l61.4-35.8 17.7-66.1c3.4-12.8 16.6-20.4 29.4-17s20.4 16.6 17 29.4l-5.2 19.3 23.6-13.8c15.2-8.9 34.7-3.8 43.6 11.4s3.8 34.7-11.4 43.6l-23.6 13.8 19.3 5.2c12.8 3.4 20.4 16.6 17 29.4s-16.6 20.4-29.4 17l-66.1-17.7L288 256l61.4 35.8 66.1-17.7c12.8-3.4 26 4.2 29.4 17s-4.2 26-17 29.4l-19.3 5.2 23.6 13.8c15.2 8.9 20.3 28.4 11.4 43.6s-28.4 20.3-43.6 11.4l-23.6-13.8 5.2 19.3c3.4 12.8-4.2 26-17 29.4s-26-4.2-29.4-17l-17.7-66.1L256 311.7V382l49 49c9.4 9.4 9.4 24.6 0 33.9s-24.6 9.4-33.9 0l-15-15V480c0 17.7-14.3 32-32 32s-32-14.3-32-32V449.9l-15 15c-9.4 9.4-24.6 9.4-33.9 0s-9.4-24.6 0-33.9l49-49V311.7l-61.4 35.8-17.7 66.1c-3.4 12.8-16.6 20.4-29.4 17s-20.4-16.6-17-29.4l5.2-19.3-23.6 13.8c-15.2 8.9-34.7 3.8-43.6-11.4s-3.8-34.7 11.4-43.6l23.6-13.8-19.3-5.2c-12.8-3.4-20.4-16.6-17-29.4s16.6-20.4 29.4-17l66.1 17.7L160 256 98.6 220.2 32.5 237.9c-12.8 3.4-26-4.2-29.4-17s4.2-26 17-29.4l19.3-5.2L15.8 172.5C.6 163.6-4.5 144.1 4.4 128.9s28.4-20.3 43.6-11.4l23.6 13.8-5.2-19.3c-3.4-12.8 4.2-26 17-29.4s26 4.2 29.4 17l17.7 66.1L192 200.3V130L143 81c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l15 15V32c0-17.7 14.3-32 32-32z"/></svg>',
+        'flask': '<svg viewBox="0 0 448 512" fill="currentColor"><path d="M288 0H160 128C110.3 0 96 14.3 96 32s14.3 32 32 32V196.8c0 11.8-3.3 23.5-9.5 33.5L10.3 406.2C3.6 417.2 0 429.7 0 442.6C0 480.9 31.1 512 69.4 512H378.6c38.3 0 69.4-31.1 69.4-69.4c0-12.8-3.6-25.4-10.3-36.4L329.5 230.4c-6.2-10.1-9.5-21.7-9.5-33.5V64c17.7 0 32-14.3 32-32s-14.3-32-32-32H288zM192 196.8V64h64V196.8c0 23.7 6.6 46.9 19 67.1L309.5 320h-171L173 263.9c12.4-20.2 19-43.4 19-67.1z"/></svg>',
+        'microchip': '<svg viewBox="0 0 512 512" fill="currentColor"><path d="M176 24c0-13.3-10.7-24-24-24s-24 10.7-24 24V64c-35.3 0-64 28.7-64 64H24c-13.3 0-24 10.7-24 24s10.7 24 24 24H64v56H24c-13.3 0-24 10.7-24 24s10.7 24 24 24H64v56H24c-13.3 0-24 10.7-24 24s10.7 24 24 24H64c0 35.3 28.7 64 64 64v40c0 13.3 10.7 24 24 24s24-10.7 24-24V448h56v40c0 13.3 10.7 24 24 24s24-10.7 24-24V448h56v40c0 13.3 10.7 24 24 24s24-10.7 24-24V448c35.3 0 64-28.7 64-64h40c13.3 0 24-10.7 24-24s-10.7-24-24-24H448V280h40c13.3 0 24-10.7 24-24s-10.7-24-24-24H448V176h40c13.3 0 24-10.7 24-24s-10.7-24-24-24H448c0-35.3-28.7-64-64-64V24c0-13.3-10.7-24-24-24s-24 10.7-24 24V64H280V24c0-13.3-10.7-24-24-24s-24 10.7-24 24V64H176V24zM160 128H352c17.7 0 32 14.3 32 32V352c0 17.7-14.3 32-32 32H160c-17.7 0-32-14.3-32-32V160c0-17.7 14.3-32 32-32zm192 32H160V352H352V160z"/></svg>',
+        'box-open': '<svg viewBox="0 0 640 512" fill="currentColor"><path d="M58.9 42.1c3-6.1 9.6-9.6 16.3-8.7L320 64 564.8 33.4c6.7-.8 13.3 2.7 16.3 8.7l41.7 83.4c9 17.9-.6 39.6-19.8 45.1L439.6 217.3c-13.9 4-28.8-1.9-36.2-14.3L320 64 236.6 203c-7.4 12.4-22.3 18.3-36.2 14.3L37.1 170.6c-19.3-5.5-28.8-27.2-19.8-45.1L58.9 42.1zM321.1 128l54.9 91.4c14.9 24.8 44.6 36.6 72.5 28.6L576 211.6v167c0 22-15 41.2-36.4 46.6l-204.1 51c-10.2 2.6-20.9 2.6-31 0l-204.1-51C79 419.7 64 400.5 64 378.5v-167L191.6 248c27.8 8 57.6-3.8 72.5-28.6L318.9 128h2.2z"/></svg>',
+        'leaf': '<svg viewBox="0 0 512 512" fill="currentColor"><path d="M272 96c-78.6 0-145.1 51.5-167.7 122.5c33.6-17 71.5-26.5 111.7-26.5h88c8.8 0 16 7.2 16 16s-7.2 16-16 16H288 216c-16.6 0-32.7 1.9-48.2 5.4c-25.9 5.9-50 16.4-71.4 30.7C38.3 298.8 0 364.9 0 440v16c0 13.3 10.7 24 24 24s24-10.7 24-24V440c0-48.7 20.7-92.5 53.8-123.2C121.6 392.3 190.3 448 272 448h1c132.1-.7 239-130.9 239-291.4c0-42.6-7.5-83.1-21.1-119.6c-2.6-6.9-12.7-6.6-16.2-.1C455.9 72.1 418.7 96 376 96H272z"/></svg>',
+        'ship': '<svg viewBox="0 0 640 512" fill="currentColor"><path d="M256 16c0-8.8 7.2-16 16-16h96c8.8 0 16 7.2 16 16V64h64c26.5 0 48 21.5 48 48v89.9l60.2 19.4c17.9 5.8 27.9 24.8 22.5 42.8L544 360c-30 10.6-57.4 26.8-81.1 47.4c-11.7 10.2-29.3 10.2-41 0C398.2 386.8 369 376 338 376h-36c-31 0-60.2 10.8-83.9 31.4c-11.7 10.2-29.3 10.2-41 0C153.4 386.8 126 370.6 96 360L61.3 264.1c-5.4-18 4.6-37 22.5-42.8L144 201.9V112c0-26.5 21.5-48 48-48h64V16zM432 128H208v53.3l102.2-33c6.4-2.1 13.2-2.1 19.6 0L432 181.3V128zM16 448c37.2 0 65.4-14.3 85-27.7c13.3-9.1 30.7-9.1 44 0c19.6 13.4 47.8 27.7 85 27.7s65.4-14.3 85-27.7c13.3-9.1 30.7-9.1 44 0c19.6 13.4 47.8 27.7 85 27.7s65.4-14.3 85-27.7c13.3-9.1 30.7-9.1 44 0c12.1 8.3 28.4 17.5 47 22.6v49.1c-25.5-5-46.8-15.6-62.6-26.4c-6.8-4.6-15.6-4.6-22.4 0c-24.1 16.5-59.3 32.7-105 32.7s-80.9-16.2-105-32.7c-6.8-4.6-15.6-4.6-22.4 0c-24.1 16.5-59.3 32.7-105 32.7s-80.9-16.2-105-32.7c-6.8-4.6-15.6-4.6-22.4 0C81.8 494.4 55.5 512 16 512c-8.8 0-16-7.2-16-16V464c0-8.8 7.2-16 16-16z"/></svg>',
+        'hard-hat': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v7h-4V3zm-7 11a9 9 0 0 1 5-8.06V12h8V5.94A9 9 0 0 1 21 14v2H3v-2zm-1 4h20a1 1 0 1 1 0 2H2a1 1 0 1 1 0-2z"/></svg>',
+        'shirt': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3l-5 2.5L2 10l3.5 1.5L7 9.5V21h10V9.5l1.5 2L22 10l-2-4.5L15 3a3 3 0 0 1-6 0z"/></svg>',
+        'bolt': '<svg viewBox="0 0 448 512" fill="currentColor"><path d="M349.4 44.6c5.9-13.7 1.5-29.7-10.6-38.5s-28.6-8-39.9 1.8l-256 224c-10 8.8-13.6 22.9-8.9 35.3S50.7 288 64 288h111.5L98.6 467.4c-5.9 13.7-1.5 29.7 10.6 38.5s28.6 8 39.9-1.8l256-224c10-8.8 13.6-22.9 8.9-35.3s-16.6-20.7-30-20.7H272.5L349.4 44.6z"/></svg>',
+        'chart-line': '<svg viewBox="0 0 512 512" fill="currentColor"><path d="M64 64c0-17.7-14.3-32-32-32S0 46.3 0 64V448c0 17.7 14.3 32 32 32H480c17.7 0 32-14.3 32-32s-14.3-32-32-32H64V64zm406.6 86.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L320 210.7l-57.4-57.4c-12.5-12.5-32.8-12.5-45.3 0l-112 112c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L240 221.3l57.4 57.4c12.5 12.5 32.8 12.5 45.3 0l128-128z"/></svg>',
+        'handshake': '<svg viewBox="0 0 640 512" fill="currentColor"><path d="M323.4 85.2l-96.8 78.4c-16.1 13-19.2 36.4-7 53.1 12.9 17.8 38 21.8 55.8 8.9l69.1-50.1c6.5-4.7 15.5-3.9 21.1 1.9l9.3 9.7c5.8 6.1 5.3 15.9-1.1 21.3l-83 70.3c-41 34.8-102.3 30.6-138.4-9.5L25.3 125.6c-33.7-37.4-33.7-93.7 0-131.1C59-19 114.9-19 148.6 14.6l74.9 83.1 99.9-12.5zM316.6 426.8l96.8-78.4c16.1-13 19.2-36.4 7-53.1-12.9-17.8-38-21.8-55.8-8.9l-69.1 50.1c-6.5 4.7-15.5 3.9-21.1-1.9l-9.3-9.7c-5.8-6.1-5.3-15.9 1.1-21.3l83-70.3c41-34.8 102.3-30.6 138.4 9.5l127.1 141.7c33.7 37.4 33.7 93.7 0 131.1C614.7 531 558.8 531 525.1 497.4l-74.9-83.1-99.9 12.5z"/></svg>',
+        'cubes': '<svg viewBox="0 0 576 512" fill="currentColor"><path d="M264.5 5.2c14.9-6.9 32.1-6.9 47 0l218.6 101c8.5 3.9 13.9 12.4 13.9 21.8s-5.4 17.9-13.9 21.8l-218.6 101c-14.9 6.9-32.1 6.9-47 0L45.9 149.8C37.4 145.9 32 137.4 32 128s5.4-17.9 13.9-21.8L264.5 5.2zM288 160a32 32 0 1 0 0-64 32 32 0 1 0 0 64zM32 233.4V384c0 14.3 9.5 26.9 23.3 30.8l208 58.7c16 4.5 33.3-1.6 42.7-15.1l7-10.1c-15.2-12.7-27.4-28.5-35.7-46.4H192c-17.7 0-32-14.3-32-32s14.3-32 32-32h66.7c-.5-5.3-.7-10.6-.7-16s.2-10.7 .7-16H160c-17.7 0-32-14.3-32-32s14.3-32 32-32h82.7c8.3-17.9 20.5-33.7 35.7-46.4l-7-10.1c-9.4-13.5-26.7-19.6-42.7-15.1L55.3 202.6C41.5 206.5 32 219.1 32 233.4zM544 233.4c0-14.3-9.5-26.9-23.3-30.8L347.4 149.8c-16-4.5-33.3 1.6-42.7 15.1l-7 10.1c15.2 12.7 27.4 28.5 35.7 46.4H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H349.3c.5 5.3 .7 10.6 .7 16s-.2 10.7-.7 16H384c17.7 0 32 14.3 32 32s-14.3 32-32 32H333.3c-8.3 17.9-20.5 33.7-35.7 46.4l7 10.1c9.4 13.5 26.7 19.6 42.7 15.1l173.3-48.9c13.8-3.9 23.3-16.5 23.3-30.8V233.4z"/></svg>',
+        'shield-halved': '<svg viewBox="0 0 512 512" fill="currentColor"><path d="M256 0c4.6 0 9.2 1 13.4 2.9L457.7 82.8c22 9.3 38.4 31 38.3 57.2c-.5 99.2-41.3 280.7-213.6 363.2c-16.7 8-36.1 8-52.8 0C57.3 420.7 16.5 239.2 16 140c-.1-26.2 16.3-47.9 38.3-57.2L242.7 2.9C246.8 1 251.4 0 256 0zM256 66.8v381.1c121.7-58.4 157.9-189.6 159.9-270.8L256 94.7V66.8z"/></svg>',
+        'industry': '<svg viewBox="0 0 512 512" fill="currentColor"><path d="M32 32c17.7 0 32 14.3 32 32V256l160-80v80l160-80V448H32V64c0-17.7-14.3-32-32-32s-32 14.3-32 32V480c0 17.7 14.3 32 32 32H480c17.7 0 32-14.3 32-32V160c0-14.2-9.4-26.6-23.2-30.5s-28.5 2.1-36.8 14.5L320 208V160c0-14.2-9.4-26.6-23.2-30.5s-28.5 2.1-36.8 14.5L128 208V64c0-17.7-14.3-32-32-32H32z"/></svg>',
+        'bullseye': '<svg viewBox="0 0 512 512" fill="currentColor"><circle cx="256" cy="256" r="216" fill="none" stroke="currentColor" stroke-width="48"/><circle cx="256" cy="256" r="128" fill="none" stroke="currentColor" stroke-width="40"/><circle cx="256" cy="256" r="48"/></svg>'
+    };
+    const SUITABLE_FOR_ICON_KEYS = Object.keys(SUITABLE_FOR_ICON_SVGS);
+
+    function resolveSuitableForIconKey(label, preferredIcon) {
+        if (preferredIcon && SUITABLE_FOR_ICON_SVGS[preferredIcon]) {
+            return preferredIcon;
+        }
+        const text = String(label || '').trim().toLowerCase();
+        if (!text) return 'bullseye';
+
+        const exactBuiltIn = DEFAULT_SUITABLE_FOR_CATEGORIES.find(c => c.label.toLowerCase() === text);
+        if (exactBuiltIn) return exactBuiltIn.icon;
+
+        if (/cold|frozen|chill|reefer|ice|refrig|temp/i.test(text)) return 'snowflake';
+        if (/e-?comm|online|fulfil|marketplace|drop.?ship/i.test(text)) return 'cart-shopping';
+        if (/food|beverage|f\s*&\s*b|kitchen|halal|bak|cater|culinar|cafe|drink|snack|coffee|meat|seafood|dairy/i.test(text)) return 'utensils';
+        if (/pharma|medic|clinic|health|lab|biotech|chem|clean\s*room|cosmetic|supplement/i.test(text)) return 'flask';
+        if (/tech|data\s*cent|server|semicon|electron|robot|\bai\b|\bit\b|telecom|cloud|cyber|chip|software/i.test(text)) return 'microchip';
+        if (/auto|car|motor|vehicle|workshop|repair|service\s*cent|tyre|tire|\bev\b|bodywork|engin|machin|cnc|metal|fabricat|weld|tool/i.test(text)) return 'wrench';
+        if (/showroom|outlet|retail|gallery|boutique|mart|display|sales\s*hub|trade\s*outlet/i.test(text)) return 'store';
+        if (/office|admin|corp|hq|headquarter|studio|co-?work|call\s*cent|back.?office|management/i.test(text)) return 'briefcase';
+        if (/import|export|maritime|port|sea\s*freight|vessel|shipping|ocean/i.test(text)) return 'ship';
+        if (/logistic|supply\s*chain|freight|courier|haul|fleet|transport|delivery|truck|3pl|4pl|trading/i.test(text)) return 'truck-fast';
+        if (/warehous|storage|distrib|stock|inventor|depot|self.?storage/i.test(text)) return 'warehouse';
+        if (/packag|print|box|carton|label|parcel|mail|paper/i.test(text)) return 'box-open';
+        if (/green|solar|eco|recycl|renew|agro|agri|farm|organic|sustain|envir|bio|hydropon/i.test(text)) return 'leaf';
+        if (/construct|hardware|build|timber|wood|furnitur|carpentr|renovat|steel|cement|scaffold|contractor/i.test(text)) return 'hard-hat';
+        if (/textil|apparel|garment|fashion|cloth|laundry|fabric|sew/i.test(text)) return 'shirt';
+        if (/manufactur|assembl|factor|product|plant|process|heavy|light\s*industr|\boem\b|\bodm\b/i.test(text)) return 'gear';
+        if (/power|energy|electr|battery|grid/i.test(text)) return 'bolt';
+        if (/invest|yield|asset|capital|roi|rental\s*income/i.test(text)) return 'chart-line';
+        if (/own\s*use|own\s*business|partner|b2b|sme|owner/i.test(text)) return 'handshake';
+        if (/expan|scale|multi|group|hub/i.test(text)) return 'cubes';
+        if (/secur|vault|guard|safe|certif|compli/i.test(text)) return 'shield-halved';
+        if (/industr/i.test(text)) return 'industry';
+        return 'bullseye';
+    }
+    window.resolveSuitableForIconKey = resolveSuitableForIconKey;
+
+    function getSuitableForSvg(iconKey) {
+        return SUITABLE_FOR_ICON_SVGS[iconKey] || SUITABLE_FOR_ICON_SVGS.bullseye;
+    }
+
+    function mergeSuitableForCatalog(rawList) {
+        const merged = DEFAULT_SUITABLE_FOR_CATEGORIES.map(item => ({ ...item }));
+        const seen = new Set(merged.map(item => item.label.toLowerCase()));
+        if (Array.isArray(rawList)) {
+            rawList.forEach(entry => {
+                const label = typeof entry === 'string'
+                    ? entry.trim()
+                    : (entry && entry.label ? String(entry.label).trim() : '');
+                if (!label) return;
+                const key = label.toLowerCase();
+                if (seen.has(key)) return;
+                seen.add(key);
+                const preferredIcon = (typeof entry === 'object' && entry) ? entry.icon : '';
+                merged.push({
+                    label,
+                    icon: resolveSuitableForIconKey(label, preferredIcon),
+                    builtIn: false
+                });
+            });
+        }
+        return merged;
+    }
+
+    let suitableForCategories = mergeSuitableForCatalog(safeJsonParse(SUITABLE_FOR_STORAGE_KEY, []));
+    localStorage.setItem(SUITABLE_FOR_STORAGE_KEY, JSON.stringify(suitableForCategories));
+    window.getSuitableForCategories = () => suitableForCategories.map(c => ({ ...c }));
+
+    function persistSuitableForCategories(nextList) {
+        suitableForCategories = mergeSuitableForCatalog(nextList);
+        safeLocalStorageSet(SUITABLE_FOR_STORAGE_KEY, suitableForCategories);
+        if (window.IndustraSupabase && typeof window.IndustraSupabase.upsertSiteSetting === 'function') {
+            window.IndustraSupabase.upsertSiteSetting('suitable_for_settings', suitableForCategories).catch(err => {
+                console.warn('Could not sync suitable_for_settings to Supabase:', err);
+            });
+        }
+    }
+
+    async function syncSuitableForCategoriesWithSupabase(retryCount = 0) {
+        if (!window.IndustraSupabase || typeof window.IndustraSupabase.fetchSiteSetting !== 'function') {
+            if (retryCount < 8) setTimeout(() => syncSuitableForCategoriesWithSupabase(retryCount + 1), 400);
+            return;
+        }
+        try {
+            const remote = await window.IndustraSupabase.fetchSiteSetting('suitable_for_settings');
+            if (Array.isArray(remote) && remote.length > 0) {
+                const combined = mergeSuitableForCatalog([...remote, ...suitableForCategories]);
+                suitableForCategories = combined;
+                safeLocalStorageSet(SUITABLE_FOR_STORAGE_KEY, suitableForCategories);
+                if (JSON.stringify(combined) !== JSON.stringify(mergeSuitableForCatalog(remote)) && typeof window.IndustraSupabase.upsertSiteSetting === 'function') {
+                    await window.IndustraSupabase.upsertSiteSetting('suitable_for_settings', suitableForCategories);
+                }
+            } else if (typeof window.IndustraSupabase.upsertSiteSetting === 'function') {
+                await window.IndustraSupabase.upsertSiteSetting('suitable_for_settings', suitableForCategories);
+            }
+            if (typeof renderSuitableForPicker === 'function') {
+                renderSuitableForPicker();
+            }
+        } catch (err) {
+            console.warn('Could not sync suitable_for_settings with Supabase:', err);
+        }
+    }
+    syncSuitableForCategoriesWithSupabase();
+
+    // Modal state for Add/Edit Property "Suitable For" picker
+    let selectedSuitableForKeys = new Set(DEFAULT_SUITABLE_FOR_CATEGORIES.slice(0, 6).map(c => c.label.toLowerCase()));
+    let propertyScopedSuitableForExtras = [];
+    let suitableForIconManualOverride = null;
+    const supportsCssHasSelector = Boolean(typeof window !== 'undefined' && window.CSS && typeof window.CSS.supports === 'function' && window.CSS.supports('selector(:has(*))'));
+
+    function getDisplaySuitableForOptions() {
+        const combined = suitableForCategories.map(c => ({ ...c }));
+        const seen = new Set(combined.map(c => c.label.toLowerCase()));
+        propertyScopedSuitableForExtras.forEach(extra => {
+            if (!extra || !extra.label) return;
+            const key = extra.label.toLowerCase();
+            if (seen.has(key)) return;
+            seen.add(key);
+            combined.push({
+                label: extra.label,
+                icon: resolveSuitableForIconKey(extra.label, extra.icon),
+                builtIn: false,
+                scopedOnly: true
+            });
+        });
+        return combined;
+    }
+
+    function setSuitableForStatusMessage(msg, tone = '') {
+        const el = document.getElementById('prop-suitable-status-msg');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('is-success', 'is-warn');
+        if (tone === 'success') el.classList.add('is-success');
+        else if (tone === 'warn') el.classList.add('is-warn');
+    }
+
+    function updateSuitableForSummaryUi(customMessage, customTone) {
+        const count = selectedSuitableForKeys.size;
+        const badge = document.getElementById('prop-suitable-count-badge');
+        if (badge) {
+            badge.textContent = `${count} Selected`;
+        }
+        if (customMessage) {
+            setSuitableForStatusMessage(customMessage, customTone || '');
+        } else if (count === 0) {
+            setSuitableForStatusMessage('0 selected — brochure will show default 6 highlights', 'warn');
+        } else if (count > 8) {
+            setSuitableForStatusMessage(`${count} selected — brochure uses compact rows (up to 12 shown)`, 'warn');
+        } else {
+            setSuitableForStatusMessage('Icons auto-generate for brochure · Best display: up to 8 items');
+        }
+    }
+
+    function updateSuitableCustomIconPreview() {
+        const inputEl = document.getElementById('propSuitableCustomInput');
+        const svgSlot = document.getElementById('prop-suitable-icon-preview-svg');
+        const tagEl = document.getElementById('prop-suitable-icon-mode-tag');
+        if (!svgSlot) return;
+        const rawText = inputEl ? inputEl.value.trim() : '';
+        const resolvedIcon = suitableForIconManualOverride || resolveSuitableForIconKey(rawText);
+        svgSlot.innerHTML = getSuitableForSvg(resolvedIcon);
+        if (tagEl) {
+            tagEl.textContent = suitableForIconManualOverride ? 'Pick' : 'Auto';
+        }
+    }
+
+    function renderSuitableForPicker(customMessage, customTone) {
+        const grid = document.getElementById('prop-suitable-for-grid');
+        if (!grid) return;
+        const options = getDisplaySuitableForOptions();
+
+        grid.innerHTML = options.map((cat) => {
+            const key = cat.label.toLowerCase();
+            const isChecked = selectedSuitableForKeys.has(key);
+            const iconKey = resolveSuitableForIconKey(cat.label, cat.icon);
+            const escapedLabel = escapeHtml(cat.label);
+            const removeBtnHtml = !cat.builtIn
+                ? `<button type="button" class="suitable-for-remove-btn" data-remove-label="${escapedLabel}" title="Remove custom category" aria-label="Remove custom category ${escapedLabel}">&times;</button>`
+                : '';
+
+            return `
+                <div class="suitable-for-item${!cat.builtIn ? ' is-custom' : ''}" data-suitable-key="${escapeHtml(key)}">
+                    <label class="suitable-for-chip${isChecked ? ' is-selected' : ''}">
+                        <input type="checkbox" name="propSuitableFor" value="${escapedLabel}" class="suitable-for-checkbox"${isChecked ? ' checked' : ''}>
+                        <span class="suitable-for-chip-icon" aria-hidden="true">${getSuitableForSvg(iconKey)}</span>
+                        <span class="suitable-for-chip-label">${escapedLabel}</span>
+                        <span class="suitable-for-chip-check" aria-hidden="true">
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"></polyline></svg>
+                        </span>
+                    </label>
+                    ${removeBtnHtml}
+                </div>
+            `;
+        }).join('');
+
+        updateSuitableForSummaryUi(customMessage, customTone);
+        updateSuitableCustomIconPreview();
+    }
+
+    function setPropertyModalSuitableFor(savedItems) {
+        propertyScopedSuitableForExtras = [];
+        suitableForIconManualOverride = null;
+        const inputEl = document.getElementById('propSuitableCustomInput');
+        if (inputEl) inputEl.value = '';
+
+        if (Array.isArray(savedItems) && savedItems.length > 0) {
+            const nextKeys = new Set();
+            const globalKeys = new Set(suitableForCategories.map(c => c.label.toLowerCase()));
+            savedItems.forEach(entry => {
+                const label = typeof entry === 'string'
+                    ? entry.trim()
+                    : (entry && entry.label ? String(entry.label).trim() : '');
+                if (!label) return;
+                const key = label.toLowerCase();
+                nextKeys.add(key);
+                if (!globalKeys.has(key)) {
+                    const icon = resolveSuitableForIconKey(label, typeof entry === 'object' && entry ? entry.icon : '');
+                    propertyScopedSuitableForExtras.push({ label, icon, builtIn: false, scopedOnly: true });
+                }
+            });
+            selectedSuitableForKeys = nextKeys;
+        } else {
+            selectedSuitableForKeys = new Set(DEFAULT_SUITABLE_FOR_CATEGORIES.slice(0, 6).map(c => c.label.toLowerCase()));
+        }
+
+        renderSuitableForPicker();
+    }
+
+    function getSelectedSuitableForFromModal() {
+        const options = getDisplaySuitableForOptions();
+        return options
+            .filter(cat => selectedSuitableForKeys.has(cat.label.toLowerCase()))
+            .map(cat => ({
+                label: cat.label,
+                icon: resolveSuitableForIconKey(cat.label, cat.icon)
+            }));
+    }
+
+    function addCustomSuitableForCategory() {
+        const inputEl = document.getElementById('propSuitableCustomInput');
+        if (!inputEl) return;
+        const label = inputEl.value.trim().replace(/\s+/g, ' ');
+        if (!label) {
+            setSuitableForStatusMessage('Enter a category name first.', 'warn');
+            inputEl.focus();
+            return;
+        }
+
+        const key = label.toLowerCase();
+        const existing = suitableForCategories.find(c => c.label.toLowerCase() === key);
+        if (existing) {
+            selectedSuitableForKeys.add(key);
+            inputEl.value = '';
+            suitableForIconManualOverride = null;
+            renderSuitableForPicker(`"${existing.label}" is already in the list — selected!`, 'success');
+            return;
+        }
+
+        const wasManual = Boolean(suitableForIconManualOverride);
+        const resolvedIcon = suitableForIconManualOverride || resolveSuitableForIconKey(label);
+        const nextCatalog = [...suitableForCategories, { label, icon: resolvedIcon, builtIn: false }];
+        persistSuitableForCategories(nextCatalog);
+        selectedSuitableForKeys.add(key);
+        inputEl.value = '';
+        suitableForIconManualOverride = null;
+        renderSuitableForPicker(
+            wasManual ? `Added "${label}" with selected icon` : `Added "${label}" with auto-generated icon`,
+            'success'
+        );
+    }
+
+    function removeCustomSuitableForCategory(rawLabel) {
+        const key = String(rawLabel || '').trim().toLowerCase();
+        if (!key) return;
+        const isBuiltIn = DEFAULT_SUITABLE_FOR_CATEGORIES.some(c => c.label.toLowerCase() === key);
+        if (isBuiltIn) return;
+
+        selectedSuitableForKeys.delete(key);
+        propertyScopedSuitableForExtras = propertyScopedSuitableForExtras.filter(c => c.label.toLowerCase() !== key);
+        const nextCatalog = suitableForCategories.filter(c => c.label.toLowerCase() !== key);
+        persistSuitableForCategories(nextCatalog);
+        renderSuitableForPicker(`Removed custom category "${rawLabel}"`, 'warn');
+    }
+
+    (function initSuitableForPickerControls() {
+        const grid = document.getElementById('prop-suitable-for-grid');
+        const selectAllBtn = document.getElementById('btn-suitable-select-all');
+        const clearBtn = document.getElementById('btn-suitable-clear');
+        const addBtnEl = document.getElementById('btn-suitable-add-custom');
+        const iconPreviewBtn = document.getElementById('btn-suitable-icon-preview');
+        const customInput = document.getElementById('propSuitableCustomInput');
+
+        if (grid) {
+            grid.addEventListener('change', (e) => {
+                const checkbox = e.target && e.target.closest ? e.target.closest('.suitable-for-checkbox') : null;
+                if (!checkbox) return;
+                const key = String(checkbox.value || '').trim().toLowerCase();
+                if (!key) return;
+                if (checkbox.checked) selectedSuitableForKeys.add(key);
+                else selectedSuitableForKeys.delete(key);
+
+                if (!supportsCssHasSelector) {
+                    const chip = checkbox.closest('.suitable-for-chip');
+                    if (chip) chip.classList.toggle('is-selected', checkbox.checked);
+                }
+                updateSuitableForSummaryUi();
+            });
+
+            grid.addEventListener('click', (e) => {
+                const removeBtn = e.target && e.target.closest ? e.target.closest('.suitable-for-remove-btn') : null;
+                if (!removeBtn) return;
+                e.preventDefault();
+                e.stopPropagation();
+                removeCustomSuitableForCategory(removeBtn.dataset.removeLabel || '');
+            });
+        }
+
+        if (selectAllBtn) {
+            selectAllBtn.addEventListener('click', () => {
+                const allOptions = getDisplaySuitableForOptions();
+                selectedSuitableForKeys = new Set(allOptions.map(c => c.label.toLowerCase()));
+                renderSuitableForPicker();
+            });
+        }
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                selectedSuitableForKeys = new Set();
+                renderSuitableForPicker();
+            });
+        }
+
+        if (customInput) {
+            customInput.addEventListener('input', () => {
+                if (!customInput.value.trim()) {
+                    suitableForIconManualOverride = null;
+                }
+                updateSuitableCustomIconPreview();
+            });
+            customInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.isComposing) {
+                    e.preventDefault();
+                    addCustomSuitableForCategory();
+                }
+            });
+        }
+
+        if (iconPreviewBtn) {
+            iconPreviewBtn.addEventListener('click', () => {
+                const currentText = customInput ? customInput.value.trim() : '';
+                const currentIcon = suitableForIconManualOverride || resolveSuitableForIconKey(currentText);
+                const idx = SUITABLE_FOR_ICON_KEYS.indexOf(currentIcon);
+                const nextIcon = SUITABLE_FOR_ICON_KEYS[(idx + 1) % SUITABLE_FOR_ICON_KEYS.length];
+                suitableForIconManualOverride = nextIcon;
+                updateSuitableCustomIconPreview();
+            });
+        }
+
+        if (addBtnEl) {
+            addBtnEl.addEventListener('click', () => {
+                addCustomSuitableForCategory();
+            });
+        }
+
+        renderSuitableForPicker();
+    })();
+
+    // =========================================================================
     // UNIQUE ESCALATION REFERENCE ID ENGINE (Properties PRP-XXXX, Parks PRK-XXXX, Requests PRQ-XXXX)
     // Persisted automatically inside Supabase `specs` JSONB + localStorage with zero DB migration.
     // =========================================================================
@@ -2118,6 +2530,9 @@ function initDashboardApp() {
                 if (typeof renderParksTable === 'function') renderParksTable();
                 if (typeof renderFeaturedPrioritySettings === 'function') renderFeaturedPrioritySettings(settings);
                 else if (typeof window.renderParksTable === 'function') window.renderParksTable();
+                if (typeof window.populateGscParkFilter === 'function' && window.performanceChartState) {
+                    window.populateGscParkFilter(window.performanceChartState.cityFilter || 'all');
+                }
             }
         } catch (e) {
             console.warn('Dashboard Supabase fetch industrial parks warning:', e);
@@ -2589,7 +3004,11 @@ function initDashboardApp() {
             const norm = p.park.trim().toLowerCase();
             return allAgents.some(a => {
                 const pList = Array.isArray(a.parks) ? a.parks : (Array.isArray(a.assignedParks) ? a.assignedParks : []);
-                return pList.some(item => (typeof item === 'string' ? item : (item && item.name ? item.name : '')).trim().toLowerCase() === norm);
+                return pList.some(item => {
+                    const name = (typeof item === 'string' ? item : (item && item.name ? item.name : '')).trim();
+                    if (!name) return false;
+                    return name.toLowerCase() === norm || (typeof parksMatchNormalized === 'function' && parksMatchNormalized(p.park, name));
+                });
             });
         }
 
@@ -2935,7 +3354,11 @@ function initDashboardApp() {
             const norm = p.park.trim().toLowerCase();
             return allAgents.some(a => {
                 const pList = Array.isArray(a.parks) ? a.parks : (Array.isArray(a.assignedParks) ? a.assignedParks : []);
-                return pList.some(item => (typeof item === 'string' ? item : (item && item.name ? item.name : '')).trim().toLowerCase() === norm);
+                return pList.some(item => {
+                    const name = (typeof item === 'string' ? item : (item && item.name ? item.name : '')).trim();
+                    if (!name) return false;
+                    return name.toLowerCase() === norm || (typeof parksMatchNormalized === 'function' && parksMatchNormalized(p.park, name));
+                });
             });
         }
 
@@ -3255,18 +3678,73 @@ function initDashboardApp() {
         }
     }
 
-    // Helper to resolve the assigned agent for a property by matching industrial parks
+    function normalizeParkKeyForMatch(raw) {
+        return String(raw || '')
+            .toLowerCase()
+            .replace(/\([^)]*\)/g, ' ')
+            .replace(/[@,\-\/]+/g, ' ')
+            .replace(/\b(light\s+)?(ind[a-z]{4,9}l\s+(park|area|estate)|industrial\s+(park|area|estate)|business\s+(park|centre|center))\b/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function parksMatchNormalized(parkA, parkB) {
+        const a = String(parkA || '').trim().toLowerCase();
+        const b = String(parkB || '').trim().toLowerCase();
+        if (!a || !b) return false;
+        if (a === b) return true;
+        const ka = normalizeParkKeyForMatch(a);
+        const kb = normalizeParkKeyForMatch(b);
+        if (!ka || !kb) return false;
+        const hasPjA = /\bpj\b/.test(ka);
+        const hasPjB = /\bpj\b/.test(kb);
+        if (hasPjA !== hasPjB) return false;
+        const hasQualConflict = (q1, q2) => (ka.includes(q1) && kb.includes(q2)) || (ka.includes(q2) && kb.includes(q1));
+        if (hasQualConflict('pj', 'shah alam') || hasQualConflict('1', '2') || hasQualConflict('26', '27')) {
+            return false;
+        }
+        const numsA = (ka.match(/\d+/g) || []).join(',');
+        const numsB = (kb.match(/\d+/g) || []).join(',');
+        if (numsA && numsB && numsA !== numsB) return false;
+        if (ka === kb) return true;
+        return ka.includes(kb) || kb.includes(ka);
+    }
+    window.parksMatchNormalized = parksMatchNormalized;
+
+    // Helper to resolve the assigned agent for a property by explicit assignment or matching industrial parks
     function getAgentForProperty(prop, allAgents) {
-        if (!prop || !prop.park || !Array.isArray(allAgents) || allAgents.length === 0) return null;
-        const propPark = String(prop.park).trim().toLowerCase();
-        return allAgents.find(a => {
-            const parks = Array.isArray(a.parks) && a.parks.length > 0 ? a.parks : (Array.isArray(a.assignedParks) && a.assignedParks.length > 0 ? a.assignedParks : []);
-            return parks.some(p => {
-                if (!p) return false;
-                const normP = String(p).trim().toLowerCase();
-                return normP === propPark || propPark.includes(normP) || normP.includes(propPark);
+        const list = (Array.isArray(allAgents) && allAgents.length > 0)
+            ? allAgents
+            : ((Array.isArray(window.__liveAgents) && window.__liveAgents.length > 0) ? window.__liveAgents : safeJsonParse('industria_agents', []));
+        if (!prop || !Array.isArray(list) || list.length === 0) return null;
+
+        if (prop.assignedAgentId) {
+            const byId = list.find(a => a && String(a.id) === String(prop.assignedAgentId));
+            if (byId) return byId;
+        }
+        if (prop.park) {
+            const propPark = String(prop.park).trim().toLowerCase();
+            const exact = list.find(a => {
+                if (!a) return false;
+                const pList = Array.isArray(a.parks) && a.parks.length > 0 ? a.parks : (Array.isArray(a.assignedParks) && a.assignedParks.length > 0 ? a.assignedParks : []);
+                return pList.some(p => {
+                    const name = typeof p === 'string' ? p : (p && p.name ? p.name : '');
+                    return name.trim().toLowerCase() === propPark;
+                });
             });
-        }) || null;
+            if (exact) return exact;
+
+            const normalized = list.find(a => {
+                if (!a) return false;
+                const pList = Array.isArray(a.parks) && a.parks.length > 0 ? a.parks : (Array.isArray(a.assignedParks) && a.assignedParks.length > 0 ? a.assignedParks : []);
+                return pList.some(p => {
+                    const name = typeof p === 'string' ? p : (p && p.name ? p.name : '');
+                    return name && parksMatchNormalized(prop.park, name);
+                });
+            });
+            if (normalized) return normalized;
+        }
+        return null;
     }
     window.getAgentForProperty = getAgentForProperty;
 
@@ -3785,6 +4263,10 @@ function initDashboardApp() {
 
         const propCompriseUnits = document.getElementById('propCompriseUnits');
         if (propCompriseUnits) propCompriseUnits.value = prop.compriseUnits || '';
+
+        if (typeof setPropertyModalSuitableFor === 'function') {
+            setPropertyModalSuitableFor(prop.suitableFor);
+        }
 
         // Trigger change events to apply number formatting
         ['propPrice', 'propLandArea', 'propSize', 'propPower', 'propLift', 'propLoadingBay', 'propFloorLoading', 'propCeilingPeak', 'propCeilingEave', 'propCeilingClear', 'propAvailableUnits', 'propCompriseUnits'].forEach(id => {
@@ -4871,6 +5353,9 @@ function initDashboardApp() {
         if (propUsage) {
             propUsage.value = 'Not Applicable';
         }
+        if (typeof setPropertyModalSuitableFor === 'function') {
+            setPropertyModalSuitableFor(null);
+        }
         const propLatEl = document.getElementById('propLat');
         const propLngEl = document.getElementById('propLng');
         if (propLatEl) delete propLatEl.dataset.fromRoad;
@@ -5076,6 +5561,7 @@ function initDashboardApp() {
             const usageVal = propUsageEl ? propUsageEl.value : 'Not Applicable';
             const availableUnitsVal = document.getElementById('propAvailableUnits') ? document.getElementById('propAvailableUnits').value : '';
             const compriseUnitsVal = document.getElementById('propCompriseUnits') ? document.getElementById('propCompriseUnits').value : '';
+            const suitableForVal = typeof getSelectedSuitableForFromModal === 'function' ? getSelectedSuitableForFromModal() : [];
 
             // Refresh properties array from localStorage safely
             try {
@@ -5149,6 +5635,7 @@ function initDashboardApp() {
                 properties[targetPropIndex].compriseUnits = compriseUnitsVal;
                 properties[targetPropIndex].status = statusVal;
                 properties[targetPropIndex].usage = usageVal;
+                properties[targetPropIndex].suitableFor = suitableForVal;
                 properties[targetPropIndex].lastUpdated = new Date().toISOString().split('T')[0];
                 prevPropImagesToClean = [
                     properties[targetPropIndex].image,
@@ -5222,6 +5709,7 @@ function initDashboardApp() {
                     compriseUnits: compriseUnitsVal,
                     status: statusVal,
                     usage: usageVal,
+                    suitableFor: suitableForVal,
                     createdBy: sessionLoggedInUser,
                     createdByUserId: activeUserObj.id || null,
                     createdByAgentId: resolvedAgentId,
@@ -6499,7 +6987,8 @@ function initDashboardApp() {
                         notes: sl.notes || base.notes || '',
                         status: sl.status || base.status || 'Pending',
                         date: sl.date || base.date || '',
-                        timestamp: sl.timestamp || base.timestamp || ''
+                        timestamp: sl.timestamp || base.timestamp || '',
+                        createdAt: sl.created_at || base.createdAt || ''
                     });
                 });
                 safeLocalStorageSet('industria_owner_listings', mappedListings);
@@ -7720,7 +8209,133 @@ $$;
 GRANT EXECUTE ON FUNCTION public.get_daily_visitor_stats() TO anon, authenticated, public;
 GRANT EXECUTE ON FUNCTION public.get_visitor_stats() TO anon, authenticated, public;
 GRANT EXECUTE ON FUNCTION public.get_daily_visitor_trend(integer) TO anon, authenticated, public;
-GRANT EXECUTE ON FUNCTION public.get_visitor_trend() TO anon, authenticated, public;`;
+GRANT EXECUTE ON FUNCTION public.get_visitor_trend() TO anon, authenticated, public;
+
+CREATE OR REPLACE FUNCTION public.get_performance_analytics(
+  range_days integer DEFAULT 90,
+  granularity text DEFAULT 'day',
+  page_filter text DEFAULT 'all',
+  source_filter text DEFAULT 'all'
+)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  WITH params AS (
+    SELECT
+      GREATEST(1, LEAST(COALESCE(range_days, 90), 365)) AS d_count,
+      CASE
+        WHEN lower(COALESCE(granularity, 'day')) IN ('hour', 'day', 'week', 'month')
+          THEN lower(granularity)
+        ELSE 'day'
+      END AS gran,
+      lower(COALESCE(NULLIF(trim(page_filter), ''), 'all')) AS p_filter,
+      lower(COALESCE(NULLIF(trim(source_filter), ''), 'all')) AS s_filter,
+      (now() AT TIME ZONE 'Asia/Kuala_Lumpur') AS now_my
+  ),
+  bounds AS (
+    SELECT
+      p.*,
+      CASE
+        WHEN p.gran = 'hour' THEN date_trunc('hour', p.now_my) - interval '23 hours'
+        ELSE date_trunc('day', p.now_my) - ((p.d_count - 1) || ' days')::interval
+      END AS start_ts,
+      CASE
+        WHEN p.gran = 'hour' THEN date_trunc('hour', p.now_my)
+        ELSE date_trunc('day', p.now_my)
+      END AS end_ts
+    FROM params p
+  ),
+  filtered AS (
+    SELECT
+      pv.id,
+      pv.visitor_id,
+      COALESCE(pv.path, '/') AS path,
+      COALESCE(pv.referrer, '') AS referrer,
+      (pv.created_at AT TIME ZONE 'Asia/Kuala_Lumpur') AS ts_my
+    FROM public.page_views pv
+    CROSS JOIN bounds b
+    WHERE (pv.created_at AT TIME ZONE 'Asia/Kuala_Lumpur') >= b.start_ts
+      AND (
+        b.p_filter = 'all'
+        OR (b.p_filter = 'home' AND (COALESCE(pv.path, '/') IN ('/', '/index.html', '')))
+        OR (b.p_filter = 'properties' AND lower(COALESCE(pv.path, '')) LIKE '%properties%')
+        OR (b.p_filter = 'location' AND lower(COALESCE(pv.path, '')) LIKE '%location%')
+        OR (b.p_filter = 'insights' AND lower(COALESCE(pv.path, '')) LIKE '%insights%')
+      )
+      AND (
+        b.s_filter = 'all'
+        OR (b.s_filter = 'direct' AND COALESCE(trim(pv.referrer), '') = '')
+        OR (b.s_filter = 'search' AND lower(COALESCE(pv.referrer, '')) ~ '(google\\.|bing\\.|yahoo\\.|duckduckgo\\.|baidu\\.|yandex\\.)')
+        OR (b.s_filter = 'social' AND lower(COALESCE(pv.referrer, '')) ~ '(facebook\\.|fb\\.|instagram\\.|linkedin\\.|tiktok\\.|wa\\.me|whatsapp|t\\.co|twitter\\.|x\\.com|youtube\\.)')
+        OR (b.s_filter = 'referral' AND COALESCE(trim(pv.referrer), '') <> ''
+            AND lower(COALESCE(pv.referrer, '')) !~ '(google\\.|bing\\.|yahoo\\.|duckduckgo\\.|baidu\\.|yandex\\.|facebook\\.|fb\\.|instagram\\.|linkedin\\.|tiktok\\.|wa\\.me|whatsapp|t\\.co|twitter\\.|x\\.com|youtube\\.)')
+      )
+  ),
+  buckets AS (
+    SELECT generate_series(
+      CASE
+        WHEN b.gran = 'hour' THEN date_trunc('hour', b.start_ts)
+        WHEN b.gran = 'week' THEN date_trunc('week', b.start_ts)
+        WHEN b.gran = 'month' THEN date_trunc('month', b.start_ts)
+        ELSE date_trunc('day', b.start_ts)
+      END,
+      CASE
+        WHEN b.gran = 'hour' THEN date_trunc('hour', b.end_ts)
+        WHEN b.gran = 'week' THEN date_trunc('week', b.end_ts)
+        WHEN b.gran = 'month' THEN date_trunc('month', b.end_ts)
+        ELSE date_trunc('day', b.end_ts)
+      END,
+      CASE
+        WHEN b.gran = 'hour' THEN interval '1 hour'
+        WHEN b.gran = 'week' THEN interval '1 week'
+        WHEN b.gran = 'month' THEN interval '1 month'
+        ELSE interval '1 day'
+      END
+    ) AS bucket_ts,
+    b.gran
+    FROM bounds b
+  ),
+  agg AS (
+    SELECT
+      bk.bucket_ts,
+      CASE
+        WHEN bk.gran = 'hour' THEN to_char(bk.bucket_ts, 'YYYY-MM-DD HH24:00')
+        WHEN bk.gran = 'month' THEN to_char(bk.bucket_ts, 'YYYY-MM')
+        ELSE to_char(bk.bucket_ts, 'YYYY-MM-DD')
+      END AS bucket_key,
+      COALESCE(count(DISTINCT f.visitor_id), 0)::bigint AS visitors,
+      COALESCE(count(f.id), 0)::bigint AS views
+    FROM buckets bk
+    LEFT JOIN filtered f
+      ON (
+        CASE
+          WHEN bk.gran = 'hour' THEN date_trunc('hour', f.ts_my)
+          WHEN bk.gran = 'week' THEN date_trunc('week', f.ts_my)
+          WHEN bk.gran = 'month' THEN date_trunc('month', f.ts_my)
+          ELSE date_trunc('day', f.ts_my)
+        END
+      ) = bk.bucket_ts
+    GROUP BY bk.bucket_ts, bk.gran
+    ORDER BY bk.bucket_ts ASC
+  )
+  SELECT jsonb_build_object(
+    'total_visitors', COALESCE((SELECT count(DISTINCT visitor_id) FROM filtered), 0),
+    'total_views', COALESCE((SELECT count(*) FROM filtered), 0),
+    'last_event_at', (SELECT max(created_at) FROM public.page_views),
+    'series', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+        'key', bucket_key,
+        'visitors', visitors,
+        'views', views
+      ) ORDER BY bucket_ts ASC)
+      FROM agg
+    ), '[]'::jsonb)
+  );
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_performance_analytics(integer, text, text, text) TO anon, authenticated, public;`;
     }
 
     function buildSingleStorageBucketSql(bucketName) {
@@ -11882,388 +12497,1247 @@ ON CONFLICT (username) DO NOTHING;`);
     }
 
     window.renderOverviewCharts = function() {
-        const leadsCanvas = document.getElementById('leadsChart');
         const trafficCanvas = document.getElementById('trafficChart');
-        if (!leadsCanvas || !trafficCanvas) return;
-        
-        const filterYear = document.getElementById('chart-filter-year').value;
-        const filterCity = document.getElementById('chart-filter-city').value;
-        const filterPark = document.getElementById('chart-filter-park').value;
-        
-        const { labels, data } = generateMockLeads(filterYear, filterCity, filterPark);
-        
-        // Leads Chart
-        const activeBranding = getBrandingSettings();
-        const primaryColor = activeBranding.primaryColor || '#059669';
-        const leadsBg = hexToRgba(primaryColor, 0.12);
-        const trafficColors = [
-            primaryColor,
-            hexToRgba(primaryColor, 0.75),
-            hexToRgba(primaryColor, 0.5),
-            hexToRgba(primaryColor, 0.3)
-        ];
+        if (!trafficCanvas) return;
 
-        // Leads Chart
-        if (leadsChartInstance) {
-            leadsChartInstance.data.labels = labels;
-            leadsChartInstance.data.datasets[0].data = data;
-            leadsChartInstance.data.datasets[0].borderColor = primaryColor;
-            leadsChartInstance.data.datasets[0].backgroundColor = leadsBg;
-            leadsChartInstance.update();
-        } else {
-            leadsChartInstance = new Chart(leadsCanvas, {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: 'Incoming Leads',
-                        data: data,
-                        borderColor: primaryColor,
-                        backgroundColor: leadsBg,
-                        borderWidth: 2,
-                        fill: true,
-                        tension: 0.4
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false }
-                    },
-                    scales: {
-                        y: { beginAtZero: true, grid: { borderDash: [2, 4], color: '#e5e7eb' } },
-                        x: { grid: { display: false } }
-                    }
-                }
-            });
-        }
-        
-        // Daily / Monthly Visitor Trends — live from Supabase (deduplicated during boot burst)
+        // Website Performance Analytics — live from Supabase (deduplicated during boot burst)
         if (typeof window.renderVisitorChart === 'function') {
             window.renderVisitorChart(false);
-        } else {
-            window.loadDailyVisitorTrend(trafficCanvas, 14, primaryColor, leadsBg, false);
         }
-        
+
         // Update summary metrics (deduplicated during boot burst)
         window.loadDailyVisitorStats(false);
         window.loadVisitorStats(false);
-        
+
         window.renderOverviewSummaries();
     };
 
-    // Current visitor chart display mode and range
-    window.currentVisitorMode = 'daily';
-    window.currentDailyRange = 14;
-
-    window.setVisitorChartMode = function(mode) {
-        window.currentVisitorMode = mode || 'daily';
-        const isDaily = window.currentVisitorMode === 'daily';
-        
-        const btnDaily = document.getElementById('btn-visitor-mode-daily');
-        const btnMonthly = document.getElementById('btn-visitor-mode-monthly');
-        const rangeSelect = document.getElementById('visitor-daily-range-select');
-        const heading = document.getElementById('visitor-chart-heading');
-        const legendViews = document.getElementById('legend-views-pill');
-
-        if (btnDaily) btnDaily.classList.toggle('active', isDaily);
-        if (btnMonthly) btnMonthly.classList.toggle('active', !isDaily);
-        if (rangeSelect) rangeSelect.style.display = isDaily ? 'inline-block' : 'none';
-        if (legendViews) legendViews.style.display = isDaily ? 'inline-flex' : 'none';
-        if (heading) heading.textContent = isDaily ? 'Daily Visitor Trends' : 'Monthly Visitor Trends';
-
-        window.renderVisitorChart(true);
+    // =========================================================================
+    // GOOGLE SEARCH CONSOLE-STYLE PERFORMANCE ANALYTICS ENGINE (Overview)
+    // Supports: 24h / 7d / 28d / 3m / 6m / 12m, Daily/Weekly/Monthly/Hourly,
+    // Traffic & Page filters, 4 toggleable KPI tiles, dual-axis Chart.js lines.
+    // Uses optional `get_performance_analytics` RPC with automatic zero-SQL
+    // fallback to `page_views` / existing `get_daily_visitor_trend` RPC.
+    // =========================================================================
+    const GSC_RANGE_META = {
+        '24h':  { days: 1,   label: '24 hours',       defaultGran: 'hour', allowedGrans: ['hour'] },
+        '7d':   { days: 7,   label: '7 days',         defaultGran: 'day',  allowedGrans: ['day'] },
+        '28d':  { days: 28,  label: '28 days',        defaultGran: 'day',  allowedGrans: ['day', 'week'] },
+        '90d':  { days: 90,  label: '3 months',       defaultGran: 'day',  allowedGrans: ['day', 'week', 'month'] },
+        '180d': { days: 180, label: '6 months',       defaultGran: 'day',  allowedGrans: ['day', 'week', 'month'] },
+        '365d': { days: 365, label: '12 months',      defaultGran: 'week', allowedGrans: ['day', 'week', 'month'] }
     };
 
-    window.changeDailyVisitorRange = function(days) {
-        window.currentDailyRange = parseInt(days, 10) || 14;
-        window.renderVisitorChart(true);
-    };
-
-    window.renderVisitorChart = function(force = false) {
-        const trafficCanvas = document.getElementById('trafficChart');
-        if (!trafficCanvas) return;
-        const root = document.documentElement;
-        const primaryColor = getComputedStyle(root).getPropertyValue('--primary').trim() || '#059669';
-        const leadsBg = getComputedStyle(root).getPropertyValue('--primary-light').trim() || 'rgba(5, 150, 105, 0.12)';
-
-        if (window.currentVisitorMode === 'monthly') {
-            window.loadVisitorTrend(trafficCanvas, primaryColor, leadsBg, force);
-        } else {
-            window.loadDailyVisitorTrend(trafficCanvas, window.currentDailyRange, primaryColor, leadsBg, force);
+    const GSC_METRIC_CONFIG = {
+        visitors: {
+            key: 'visitors',
+            label: 'Unique Visitors',
+            axisLabel: 'Visitors',
+            color: '#2563eb',
+            isPercent: false
+        },
+        views: {
+            key: 'views',
+            label: 'Page Views',
+            axisLabel: 'Page Views',
+            color: '#6d28d9',
+            isPercent: false
+        },
+        inquiryRate: {
+            key: 'inquiryRate',
+            label: 'Inquiry Rate',
+            axisLabel: 'Inquiry Rate',
+            color: '#0d9488',
+            isPercent: true
+        },
+        inquiries: {
+            key: 'inquiries',
+            label: 'Total Inquiries',
+            axisLabel: 'Inquiries',
+            color: '#d97706',
+            isPercent: false
         }
     };
 
-    // Load Daily Visitor Trend (Last 7, 14, or 30 days) from Supabase (deduplicated & canvas-safe)
-    window.loadDailyVisitorTrend = async function(canvas, daysCount, lineColor, fillColor, force = false) {
-        canvas = canvas || document.getElementById('trafficChart');
-        daysCount = daysCount || window.currentDailyRange || 14;
-        lineColor = lineColor || '#059669';
-        fillColor = fillColor || 'rgba(5, 150, 105, 0.12)';
-        if (!canvas || typeof Chart === 'undefined') return;
-        const trendKey = String(daysCount);
-        const nowTs = Date.now();
-        if (!force && _visitorRpcCache.dailyTrend.key === trendKey) {
-            if (_visitorRpcCache.dailyTrend.promise) return _visitorRpcCache.dailyTrend.promise;
-            if (trafficChartInstance && (nowTs - _visitorRpcCache.dailyTrend.ts) < VISITOR_RPC_COOLDOWN_MS) return;
+    const performanceState = {
+        range: '90d',
+        granularity: 'day',
+        cityFilter: 'all',
+        parkFilter: 'all',
+        sourceFilter: 'all',
+        pageFilter: 'all',
+        pageFilterVisible: false,
+        activeMetrics: ['visitors', 'views'],
+        rpcAvailable: null,
+        lastTrafficData: null,
+        lastCacheKey: '',
+        lastFetchTs: 0,
+        inflightPromise: null
+    };
+    window.performanceChartState = performanceState;
+
+    function formatGscCompact(val, isPercent = false) {
+        const num = Number(val) || 0;
+        if (isPercent) {
+            return (num === 0 ? '0%' : num.toFixed(num >= 10 ? 1 : 1).replace(/\.0$/, '') + '%');
         }
-        _visitorRpcCache.dailyTrend.key = trendKey;
-        _visitorRpcCache.dailyTrend.ts = nowTs;
+        if (num >= 1000000) return (num / 1000000).toFixed(2).replace(/\.?0+$/, '') + 'M';
+        if (num >= 100000) return Math.round(num / 1000) + 'K';
+        if (num >= 10000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+        return Math.round(num).toLocaleString();
+    }
 
-        const run = (async () => {
-            const summaryEl = document.getElementById('visitor-chart-summary');
-            if (summaryEl) summaryEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Loading daily data…';
+    function formatGscAxisTick(val, isPercent = false) {
+        const num = Number(val) || 0;
+        if (isPercent) {
+            return (Math.round(num * 10) / 10) + '%';
+        }
+        if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+        if (num >= 1000) return (num / 1000).toFixed(num >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'K';
+        return String(Math.round(num));
+    }
 
-            let rows = [];
-            try {
-                if (window.IndustraSupabase && typeof window.IndustraSupabase.ensurePublicConfigLoaded === 'function') {
-                    await window.IndustraSupabase.ensurePublicConfigLoaded();
-                }
-                const client = window.IndustraSupabase && window.IndustraSupabase.getClient();
-                if (client) {
-                    const { data, error } = await client.rpc('get_daily_visitor_trend', { days_count: daysCount });
-                    if (error) throw error;
-                    rows = Array.isArray(data) ? data : [];
-                }
-            } catch (e) {
-                console.error('Failed to load daily visitor trend:', e);
+    function announceGscStatus(text) {
+        const el = document.getElementById('gsc-status-announcer');
+        if (el) el.textContent = text || '';
+    }
+
+    function getMyDateParts(dateObj) {
+        // Convert any Date to Asia/Kuala_Lumpur (fixed UTC+8, no DST)
+        const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+        if (isNaN(d.getTime())) return null;
+        const myMs = d.getTime() + 8 * 3600000;
+        const my = new Date(myMs);
+        return {
+            year: my.getUTCFullYear(),
+            month: my.getUTCMonth() + 1,
+            day: my.getUTCDate(),
+            hour: my.getUTCHours(),
+            dow: my.getUTCDay()
+        };
+    }
+
+    function pad2(n) {
+        return String(n).padStart(2, '0');
+    }
+
+    function getIsoWeekMondayKey(year, month, day) {
+        const d = new Date(Date.UTC(year, month - 1, day));
+        const dow = d.getUTCDay(); // 0=Sun..6=Sat
+        const diff = dow === 0 ? -6 : 1 - dow;
+        d.setUTCDate(d.getUTCDate() + diff);
+        return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+    }
+
+    function bucketKeyForMyParts(parts, granularity) {
+        if (!parts) return '';
+        if (granularity === 'hour') {
+            return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)} ${pad2(parts.hour)}:00`;
+        }
+        if (granularity === 'month') {
+            return `${parts.year}-${pad2(parts.month)}`;
+        }
+        if (granularity === 'week') {
+            return getIsoWeekMondayKey(parts.year, parts.month, parts.day);
+        }
+        return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`;
+    }
+
+    function parseRecordToMyParts(rec) {
+        if (!rec || typeof rec !== 'object') return null;
+        const isoCandidate = rec.createdAt || rec.created_at;
+        if (isoCandidate) {
+            const parsed = new Date(isoCandidate);
+            if (!isNaN(parsed.getTime())) return getMyDateParts(parsed);
+        }
+        const rawStr = String(rec.timestamp || rec.date || '').trim();
+        if (!rawStr) return null;
+
+        // Match YYYY-MM-DD (optional HH:MM)
+        const isoMatch = rawStr.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s](\d{1,2}):(\d{2}))?/);
+        if (isoMatch) {
+            const y = parseInt(isoMatch[1], 10);
+            const m = parseInt(isoMatch[2], 10);
+            const d = parseInt(isoMatch[3], 10);
+            const h = isoMatch[4] ? parseInt(isoMatch[4], 10) : 12;
+            const dt = new Date(Date.UTC(y, m - 1, d, h));
+            return { year: y, month: m, day: d, hour: h, dow: dt.getUTCDay() };
+        }
+
+        // Match DD/MM/YYYY with optional time e.g. "05/09/2026, 02:45:00 PM"
+        const dmyMatch = rawStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[,\s]+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?)?/i);
+        if (dmyMatch) {
+            let p1 = parseInt(dmyMatch[1], 10);
+            let p2 = parseInt(dmyMatch[2], 10);
+            const y = parseInt(dmyMatch[3], 10);
+            let day = p1;
+            let month = p2;
+            if (month > 12 && day <= 12) {
+                const tmp = day;
+                day = month;
+                month = tmp;
             }
+            let hour = 12;
+            if (dmyMatch[4]) {
+                hour = parseInt(dmyMatch[4], 10);
+                const ampm = (dmyMatch[6] || '').toUpperCase();
+                if (ampm === 'PM' && hour < 12) hour += 12;
+                if (ampm === 'AM' && hour === 12) hour = 0;
+            }
+            const dt = new Date(Date.UTC(y, month - 1, day, hour));
+            return { year: y, month, day, hour, dow: dt.getUTCDay() };
+        }
 
-            // If no data returned (e.g. offline/fallback), construct default timeline
-            if (rows.length === 0) {
-                const now = new Date();
-                for (let i = daysCount - 1; i >= 0; i--) {
-                    const d = new Date(now.getTime() - i * 86400000);
-                    const dKey = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-                    rows.push({ day: dKey, visitors: 0, views: 0 });
+        const fallbackDate = new Date(rawStr);
+        if (!isNaN(fallbackDate.getTime())) return getMyDateParts(fallbackDate);
+        return null;
+    }
+
+    function matchesPageFilter(rawPath, pageFilter) {
+        if (!pageFilter || pageFilter === 'all') return true;
+        const p = String(rawPath || '/').trim().toLowerCase();
+        if (pageFilter === 'home') return p === '/' || p === '/index.html' || p === '';
+        if (pageFilter === 'properties') return p.includes('properties');
+        if (pageFilter === 'location') return p.includes('location');
+        if (pageFilter === 'insights') return p.includes('insights');
+        return true;
+    }
+
+    function matchesSourceFilter(rawRef, sourceFilter) {
+        if (!sourceFilter || sourceFilter === 'all') return true;
+        const ref = String(rawRef || '').trim().toLowerCase();
+        const isSearch = /(google\.|bing\.|yahoo\.|duckduckgo\.|baidu\.|yandex\.)/.test(ref);
+        const isSocial = /(facebook\.|fb\.|instagram\.|linkedin\.|tiktok\.|wa\.me|whatsapp|t\.co|twitter\.|x\.com|youtube\.)/.test(ref);
+        if (sourceFilter === 'direct') return ref === '';
+        if (sourceFilter === 'search') return isSearch;
+        if (sourceFilter === 'social') return isSocial;
+        if (sourceFilter === 'referral') return ref !== '' && !isSearch && !isSocial;
+        return true;
+    }
+
+    function buildEmptyTimelineBuckets(rangeDays, granularity) {
+        const nowMy = getMyDateParts(new Date());
+        const buckets = [];
+        const seen = new Set();
+
+        if (granularity === 'hour') {
+            const endUtc = Date.UTC(nowMy.year, nowMy.month - 1, nowMy.day, nowMy.hour, 0, 0);
+            for (let i = 23; i >= 0; i--) {
+                const d = new Date(endUtc - i * 3600000);
+                const key = `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:00`;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    buckets.push({ key, visitors: 0, views: 0 });
                 }
             }
+            return buckets;
+        }
 
-            const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            const labels = rows.map(r => {
-                const parts = String(r.day).split('-');
-                if (parts.length === 3) {
-                    const mIdx = parseInt(parts[1], 10) - 1;
-                    const dayNum = parseInt(parts[2], 10);
-                    return dayNum + ' ' + (monthsShort[mIdx] || parts[1]);
-                }
-                return r.day;
-            });
-
-            const visitorsData = rows.map(r => Number(r.visitors) || 0);
-            const viewsData = rows.map(r => Number(r.views) || 0);
-
-            const totalVisitors = visitorsData.reduce((a, b) => a + b, 0);
-            const totalViews = viewsData.reduce((a, b) => a + b, 0);
-
-            if (summaryEl) {
-                summaryEl.innerHTML = `<i class="fa-solid fa-calendar-check" style="color:var(--primary);margin-right:4px;"></i><strong>${totalVisitors.toLocaleString()}</strong> unique visitors &bull; <strong>${totalViews.toLocaleString()}</strong> views in last ${daysCount}d`;
+        const endDayUtc = Date.UTC(nowMy.year, nowMy.month - 1, nowMy.day);
+        for (let i = rangeDays - 1; i >= 0; i--) {
+            const d = new Date(endDayUtc - i * 86400000);
+            const parts = { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: 0 };
+            const key = bucketKeyForMyParts(parts, granularity);
+            if (!seen.has(key)) {
+                seen.add(key);
+                buckets.push({ key, visitors: 0, views: 0 });
             }
+        }
+        return buckets;
+    }
 
-            if (trafficChartInstance) {
-                trafficChartInstance.data.labels = labels;
-                trafficChartInstance.data.datasets = [
-                    {
-                        label: 'Unique Visitors',
-                        data: visitorsData,
-                        borderColor: lineColor,
-                        backgroundColor: fillColor,
-                        borderWidth: 2,
-                        fill: true,
-                        tension: 0.35,
-                        pointRadius: daysCount > 14 ? 2 : 3,
-                        pointHoverRadius: 5
-                    },
-                    {
-                        label: 'Page Views',
-                        data: viewsData,
-                        borderColor: '#0284c7',
-                        backgroundColor: 'rgba(2, 132, 199, 0.08)',
-                        borderWidth: 2,
-                        borderDash: [3, 3],
-                        fill: false,
-                        tension: 0.35,
-                        pointRadius: daysCount > 14 ? 2 : 3,
-                        pointHoverRadius: 5
-                    }
-                ];
-                trafficChartInstance.options.scales.x.ticks.maxTicksLimit = daysCount > 14 ? 10 : 14;
-                trafficChartInstance.update();
-                return;
-            }
-
-            const existingChart = typeof Chart.getChart === 'function' ? Chart.getChart(canvas) : null;
-            if (existingChart) existingChart.destroy();
-
-            trafficChartInstance = new Chart(canvas, {
-                type: 'line',
-                data: {
-                    labels,
-                    datasets: [
-                        {
-                            label: 'Unique Visitors',
-                            data: visitorsData,
-                            borderColor: lineColor,
-                            backgroundColor: fillColor,
-                            borderWidth: 2,
-                            fill: true,
-                            tension: 0.35,
-                            pointRadius: daysCount > 14 ? 2 : 3,
-                            pointHoverRadius: 5
-                        },
-                        {
-                            label: 'Page Views',
-                            data: viewsData,
-                            borderColor: '#0284c7',
-                            backgroundColor: 'rgba(2, 132, 199, 0.08)',
-                            borderWidth: 2,
-                            borderDash: [3, 3],
-                            fill: false,
-                            tension: 0.35,
-                            pointRadius: daysCount > 14 ? 2 : 3,
-                            pointHoverRadius: 5
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: {
-                        mode: 'index',
-                        intersect: false
-                    },
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            backgroundColor: '#0f172a',
-                            titleFont: { size: 12, weight: 'bold' },
-                            bodyFont: { size: 11 },
-                            padding: 10,
-                            cornerRadius: 8
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: { precision: 0 },
-                            grid: { borderDash: [2, 4], color: '#e5e7eb' }
-                        },
-                        x: {
-                            grid: { display: false },
-                            ticks: {
-                                font: { size: 10.5 },
-                                maxRotation: 0,
-                                autoSkip: true,
-                                maxTicksLimit: daysCount > 14 ? 10 : 14
-                            }
-                        }
-                    }
-                }
-            });
-        })().finally(() => {
-            if (_visitorRpcCache.dailyTrend.promise === run) _visitorRpcCache.dailyTrend.promise = null;
+    function aggregateDailyRowsToGranularity(dailyRows, granularity) {
+        if (granularity === 'day') {
+            return dailyRows.map(r => ({
+                key: String(r.day || r.key || ''),
+                visitors: Number(r.visitors) || 0,
+                views: Number(r.views) || 0
+            }));
+        }
+        const map = new Map();
+        dailyRows.forEach(r => {
+            const parts = String(r.day || r.key || '').split('-');
+            if (parts.length < 3) return;
+            const y = parseInt(parts[0], 10);
+            const m = parseInt(parts[1], 10);
+            const d = parseInt(parts[2], 10);
+            const key = bucketKeyForMyParts({ year: y, month: m, day: d, hour: 0 }, granularity);
+            if (!map.has(key)) map.set(key, { key, visitors: 0, views: 0 });
+            const cur = map.get(key);
+            cur.visitors += Number(r.visitors) || 0;
+            cur.views += Number(r.views) || 0;
         });
-        _visitorRpcCache.dailyTrend.promise = run;
-        return run;
-    };
+        return Array.from(map.values()).sort((a, b) => a.key.localeCompare(b.key));
+    }
 
-    // Load last 12 months of unique visitors and render as line chart
-    window.loadVisitorTrend = async function(canvas, lineColor, fillColor) {
-        canvas = canvas || document.getElementById('trafficChart');
-        lineColor = lineColor || '#059669';
-        fillColor = fillColor || 'rgba(5, 150, 105, 0.12)';
-        if (!canvas || typeof Chart === 'undefined') return;
-
-        const summaryEl = document.getElementById('visitor-chart-summary');
-        if (summaryEl) summaryEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Loading monthly data…';
-
-        const months = [];
-        const now = new Date();
-        for (let i = 11; i >= 0; i--) {
-            const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-            months.push({ key: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), label: d.toLocaleString('en', { month: 'short' }) + ' ' + d.getFullYear() });
+    function formatGscBucketLabel(key, granularity, forTooltip = false) {
+        const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        if (granularity === 'hour') {
+            const m = String(key).match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):00$/);
+            if (!m) return key;
+            const hr = parseInt(m[4], 10);
+            const suffix = hr >= 12 ? 'PM' : 'AM';
+            const hr12 = hr % 12 === 0 ? 12 : hr % 12;
+            const mo = parseInt(m[2], 10);
+            const dy = parseInt(m[3], 10);
+            if (forTooltip) {
+                return `${dy} ${monthsShort[mo - 1] || m[2]} ${m[1]}, ${hr12}:00 ${suffix} (GMT+8)`;
+            }
+            return hr === 0 ? `${mo}/${dy} 12AM` : `${hr12}${suffix}`;
         }
-        const counts = {};
+        if (granularity === 'month') {
+            const m = String(key).match(/^(\d{4})-(\d{2})$/);
+            if (!m) return key;
+            const moIdx = parseInt(m[2], 10) - 1;
+            const yrShort = m[1].slice(-2);
+            return forTooltip
+                ? `${monthsShort[moIdx] || m[2]} ${m[1]}`
+                : `${monthsShort[moIdx] || m[2]} '${yrShort}`;
+        }
+        const m = String(key).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return key;
+        const mo = parseInt(m[2], 10);
+        const dy = parseInt(m[3], 10);
+        const yrShort = m[1].slice(-2);
+        if (forTooltip) {
+            const prefix = granularity === 'week' ? 'Week of ' : '';
+            return `${prefix}${dy} ${monthsShort[mo - 1] || m[2]} ${m[1]}`;
+        }
+        return `${mo}/${dy}/${yrShort}`;
+    }
+
+    function formatRelativeUpdateText(isoOrDate) {
+        if (!isoOrDate) return 'Last update: Just now';
+        const dt = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+        if (isNaN(dt.getTime())) return 'Last update: Just now';
+        const diffMs = Math.max(0, Date.now() - dt.getTime());
+        const mins = Math.floor(diffMs / 60000);
+        if (mins < 2) return 'Last update: Just now';
+        if (mins < 60) return `Last update: ${mins} mins ago`;
+        const hrs = Math.floor(mins / 60);
+        if (hrs < 24) return `Last update: ${hrs} ${hrs === 1 ? 'hour' : 'hours'} ago`;
+        const days = Math.floor(hrs / 24);
+        return `Last update: ${days} ${days === 1 ? 'day' : 'days'} ago`;
+    }
+
+    function matchesCityParkRecord(rec, cityFilter, parkFilter) {
+        if (!rec || typeof rec !== 'object') return false;
+        const hay = `${rec.location || ''} ${rec.city || ''} ${rec.park || ''} ${rec.interest || ''} ${rec.notes || ''}`.toLowerCase();
+        if (cityFilter && cityFilter !== 'all') {
+            const cityLower = String(cityFilter).trim().toLowerCase();
+            let cityMatch = hay.includes(cityLower);
+            if (!cityMatch && typeof parks === 'object' && parks && Array.isArray(parks[cityFilter])) {
+                cityMatch = parks[cityFilter].some(pk => {
+                    const pName = typeof pk === 'string' ? pk : (pk && pk.name ? pk.name : '');
+                    return pName && (
+                        hay.includes(pName.toLowerCase()) ||
+                        (rec.park && typeof parksMatchNormalized === 'function' && parksMatchNormalized(rec.park, pName))
+                    );
+                });
+            }
+            if (!cityMatch) return false;
+        }
+        if (parkFilter && parkFilter !== 'all') {
+            const parkLower = String(parkFilter).trim().toLowerCase();
+            const normPark = typeof normalizeParkKeyForMatch === 'function' ? normalizeParkKeyForMatch(parkFilter) : parkLower;
+            const parkMatch = hay.includes(parkLower) ||
+                (normPark && normPark.length >= 3 && hay.includes(normPark)) ||
+                (rec.park && typeof parksMatchNormalized === 'function' && parksMatchNormalized(rec.park, parkFilter));
+            if (!parkMatch) return false;
+        }
+        return true;
+    }
+
+    function matchesCityParkPath(rawPath, cityFilter, parkFilter) {
+        const hasCity = Boolean(cityFilter && cityFilter !== 'all');
+        const hasPark = Boolean(parkFilter && parkFilter !== 'all');
+        if (!hasCity && !hasPark) return true;
+
+        let decoded = '';
+        try { decoded = decodeURIComponent(String(rawPath || '')); } catch (e) { decoded = String(rawPath || ''); }
+        const lowerPath = decoded.toLowerCase().replace(/\+/g, ' ');
+
+        // Also resolve ?property=<id> or ?id=<id> against loaded properties for accurate City/Park attribution
+        let matchedProp = null;
+        const propIdMatch = lowerPath.match(/[?&](?:property|id)=([^&#]+)/i);
+        if (propIdMatch && propIdMatch[1]) {
+            const targetId = propIdMatch[1].trim();
+            const propPool = Array.isArray(properties) && properties.length > 0 ? properties : safeJsonParse('industria_properties', []);
+            matchedProp = propPool.find(p => p && String(p.id).toLowerCase() === targetId) || null;
+        }
+
+        if (hasCity) {
+            const cityLower = String(cityFilter).trim().toLowerCase();
+            const citySlug = cityLower.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+            let cityOk = lowerPath.includes(cityLower) || (citySlug && lowerPath.includes(citySlug));
+            if (!cityOk && matchedProp) {
+                cityOk = String(matchedProp.location || '').trim().toLowerCase().includes(cityLower);
+            }
+            if (!cityOk && typeof parks === 'object' && parks && Array.isArray(parks[cityFilter])) {
+                cityOk = parks[cityFilter].some(pk => {
+                    const pName = (typeof pk === 'string' ? pk : (pk && pk.name ? pk.name : '')).toLowerCase();
+                    const pSlug = pName.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+                    return pName && (lowerPath.includes(pName) || (pSlug && lowerPath.includes(pSlug)));
+                });
+            }
+            if (!cityOk) return false;
+        }
+
+        if (hasPark) {
+            const parkLower = String(parkFilter).trim().toLowerCase();
+            const parkSlug = parkLower.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+            const normPark = typeof normalizeParkKeyForMatch === 'function' ? normalizeParkKeyForMatch(parkFilter) : parkLower;
+            let parkOk = lowerPath.includes(parkLower) ||
+                (parkSlug && lowerPath.includes(parkSlug)) ||
+                (normPark && normPark.length >= 3 && lowerPath.includes(normPark));
+            if (!parkOk && matchedProp && matchedProp.park) {
+                parkOk = typeof parksMatchNormalized === 'function'
+                    ? parksMatchNormalized(matchedProp.park, parkFilter)
+                    : String(matchedProp.park).toLowerCase().includes(parkLower);
+            }
+            if (!parkOk) return false;
+        }
+
+        return true;
+    }
+
+    function collectInquiriesByBucket(seriesKeys, granularity, cityFilter = 'all', parkFilter = 'all') {
+        const bucketSet = new Set(seriesKeys);
+        const counts = new Map();
+        seriesKeys.forEach(k => counts.set(k, 0));
+
+        const allowedParks = typeof getAgentAssignedParks === 'function' ? getAgentAssignedParks() : null;
+        const rawLeads = safeJsonParse('industria_leads', []);
+        const rawOwners = safeJsonParse('industria_owner_listings', []);
+
+        const addRecords = (list) => {
+            if (!Array.isArray(list)) return;
+            list.forEach(rec => {
+                if (!rec || typeof rec !== 'object') return;
+                if (allowedParks !== null) {
+                    const parkStr = String(rec.park || '');
+                    const hay = `${rec.park || ''} ${rec.interest || ''} ${rec.notes || ''} ${rec.location || ''}`.toLowerCase();
+                    const ok = (parkStr && typeof isParkAllowed === 'function' && isParkAllowed(parkStr, allowedParks)) ||
+                        allowedParks.some(p => hay.includes(String(p || '').toLowerCase()));
+                    if (!ok) return;
+                }
+                if (!matchesCityParkRecord(rec, cityFilter, parkFilter)) return;
+                const parts = parseRecordToMyParts(rec);
+                if (!parts) return;
+                const key = bucketKeyForMyParts(parts, granularity);
+                if (bucketSet.has(key)) {
+                    counts.set(key, (counts.get(key) || 0) + 1);
+                }
+            });
+        };
+
+        addRecords(rawLeads);
+        addRecords(rawOwners);
+        return counts;
+    }
+
+    async function fetchPerformanceTrafficPayload(rangeKey, granularity, pageFilter, sourceFilter, cityFilter = 'all', parkFilter = 'all') {
+        const meta = GSC_RANGE_META[rangeKey] || GSC_RANGE_META['90d'];
+        const rangeDays = meta.days;
+        const hasLocationFilter = (cityFilter && cityFilter !== 'all') || (parkFilter && parkFilter !== 'all');
+        let client = null;
         try {
             if (window.IndustraSupabase && typeof window.IndustraSupabase.ensurePublicConfigLoaded === 'function') {
                 await window.IndustraSupabase.ensurePublicConfigLoaded();
             }
-            const client = window.IndustraSupabase && window.IndustraSupabase.getClient();
-            if (client) {
-                const { data, error } = await client.rpc('get_visitor_trend');
-                if (error) throw error;
-                (data || []).forEach(r => { counts[r.month] = Number(r.visitors) || 0; });
-            }
-        } catch (e) {
-            console.error('Failed to load visitor trend:', e);
-        }
-        const values = months.map(m => counts[m.key] || 0);
-        const labels = months.map(m => m.label);
+            client = window.IndustraSupabase && window.IndustraSupabase.getClient ? window.IndustraSupabase.getClient() : null;
+        } catch (e) {}
 
-        const total12m = values.reduce((a, b) => a + b, 0);
-        if (summaryEl) {
-            summaryEl.innerHTML = `<i class="fa-solid fa-calendar-check" style="color:var(--primary);margin-right:4px;"></i><strong>${total12m.toLocaleString()}</strong> unique visitors across last 12 months`;
+        // Tier 1: Server-side `get_performance_analytics` RPC (exact deduplication, 24h hourly, page & source filters)
+        if (client && !hasLocationFilter && performanceState.rpcAvailable !== false) {
+            try {
+                const { data, error } = await client.rpc('get_performance_analytics', {
+                    range_days: rangeDays,
+                    granularity: granularity,
+                    page_filter: pageFilter,
+                    source_filter: sourceFilter
+                });
+                if (!error && data && typeof data === 'object' && Array.isArray(data.series)) {
+                    performanceState.rpcAvailable = true;
+                    return {
+                        source: 'rpc_performance',
+                        totalVisitors: Number(data.total_visitors) || 0,
+                        totalViews: Number(data.total_views) || 0,
+                        lastEventAt: data.last_event_at || null,
+                        series: data.series.map(pt => ({
+                            key: String(pt.key || ''),
+                            visitors: Number(pt.visitors) || 0,
+                            views: Number(pt.views) || 0
+                        }))
+                    };
+                }
+                if (error) {
+                    const msg = String(error.message || '');
+                    if (error.code === 'PGRST202' || error.code === '42883' || /could not find the function|does not exist/i.test(msg)) {
+                        performanceState.rpcAvailable = false;
+                    }
+                }
+            } catch (e) {
+                console.warn('get_performance_analytics RPC fallback notice:', e);
+            }
         }
+
+        // Tier 2: Direct `page_views` query fallback when 24h hourly, City/Park, or Page/Traffic filters are active
+        const needsRawRows = hasLocationFilter || granularity === 'hour' || pageFilter !== 'all' || sourceFilter !== 'all';
+        if (client && needsRawRows) {
+            try {
+                const lookbackMs = granularity === 'hour' ? 24 * 3600000 : (rangeDays + 1) * 86400000;
+                const startIso = new Date(Date.now() - lookbackMs).toISOString();
+                const { data, error } = await client
+                    .from('page_views')
+                    .select('visitor_id, path, referrer, created_at')
+                    .gte('created_at', startIso)
+                    .order('created_at', { ascending: true })
+                    .limit(5000);
+
+                if (!error && Array.isArray(data)) {
+                    const emptyBuckets = buildEmptyTimelineBuckets(rangeDays, granularity);
+                    const bucketMap = new Map(emptyBuckets.map(b => [b.key, { key: b.key, visitorsSet: new Set(), views: 0 }]));
+                    const overallVisitors = new Set();
+                    let totalViews = 0;
+                    let latestTs = null;
+
+                    data.forEach(row => {
+                        if (!row || !row.created_at) return;
+                        if (!latestTs || row.created_at > latestTs) latestTs = row.created_at;
+                        if (!matchesPageFilter(row.path, pageFilter)) return;
+                        if (!matchesSourceFilter(row.referrer, sourceFilter)) return;
+                        if (!matchesCityParkPath(row.path, cityFilter, parkFilter)) return;
+                        const parts = getMyDateParts(row.created_at);
+                        const bKey = bucketKeyForMyParts(parts, granularity);
+                        const bObj = bucketMap.get(bKey);
+                        if (!bObj) return;
+                        bObj.views += 1;
+                        totalViews += 1;
+                        if (row.visitor_id) {
+                            bObj.visitorsSet.add(row.visitor_id);
+                            overallVisitors.add(row.visitor_id);
+                        }
+                    });
+
+                    return {
+                        source: 'table_fallback',
+                        totalVisitors: overallVisitors.size,
+                        totalViews,
+                        lastEventAt: latestTs,
+                        series: Array.from(bucketMap.values()).map(b => ({
+                            key: b.key,
+                            visitors: b.visitorsSet.size,
+                            views: b.views
+                        }))
+                    };
+                }
+            } catch (e) {
+                console.warn('Direct page_views fallback unavailable:', e);
+            }
+        }
+
+        // Tier 3: Existing `get_daily_visitor_trend(days_count)` RPC fallback (always works zero-SQL up to 365 days)
+        let dailyRows = [];
+        if (client) {
+            try {
+                const { data, error } = await client.rpc('get_daily_visitor_trend', { days_count: Math.max(1, Math.min(rangeDays, 365)) });
+                if (!error && Array.isArray(data)) {
+                    dailyRows = data;
+                }
+            } catch (e) {
+                console.warn('get_daily_visitor_trend fallback notice:', e);
+            }
+        }
+
+        let series = [];
+        if (dailyRows.length > 0 && granularity !== 'hour') {
+            series = aggregateDailyRowsToGranularity(dailyRows, granularity);
+        } else {
+            series = buildEmptyTimelineBuckets(rangeDays, granularity);
+            if (dailyRows.length > 0 && granularity === 'hour') {
+                // Put today's count on the current hour bucket as graceful degraded preview
+                const lastRow = dailyRows[dailyRows.length - 1];
+                const lastBucket = series[series.length - 1];
+                if (lastBucket && lastRow) {
+                    lastBucket.visitors = Number(lastRow.visitors) || 0;
+                    lastBucket.views = Number(lastRow.views) || 0;
+                }
+            }
+        }
+
+        const totalVisitors = series.reduce((acc, pt) => acc + (Number(pt.visitors) || 0), 0);
+        const totalViews = series.reduce((acc, pt) => acc + (Number(pt.views) || 0), 0);
+        return {
+            source: 'rpc_daily_fallback',
+            totalVisitors,
+            totalViews,
+            lastEventAt: null,
+            series,
+            filterNeedsRpc: (pageFilter !== 'all' || sourceFilter !== 'all' || granularity === 'hour')
+        };
+    }
+
+    const gscCrosshairPlugin = {
+        id: 'gscCrosshair',
+        afterDatasetsDraw(chart) {
+            const active = chart.tooltip && chart.tooltip.getActiveElements ? chart.tooltip.getActiveElements() : [];
+            if (!active || active.length === 0) return;
+            const x = active[0].element.x;
+            const { top, bottom } = chart.chartArea || {};
+            if (top === undefined || bottom === undefined) return;
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(x, top);
+            ctx.lineTo(x, bottom);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.stroke();
+            ctx.restore();
+        }
+    };
+
+    function renderPerformanceChartFromPayload(trafficPayload) {
+        const canvas = document.getElementById('trafficChart');
+        if (!canvas || typeof Chart === 'undefined' || !trafficPayload) return;
+
+        const gran = performanceState.granularity;
+        const series = Array.isArray(trafficPayload.series) ? trafficPayload.series : [];
+        const keys = series.map(pt => pt.key);
+        const inquiryMap = collectInquiriesByBucket(keys, gran, performanceState.cityFilter, performanceState.parkFilter);
+
+        const enriched = series.map(pt => {
+            const visitors = Number(pt.visitors) || 0;
+            const views = Number(pt.views) || 0;
+            const inquiries = inquiryMap.get(pt.key) || 0;
+            const inquiryRate = visitors > 0 ? Math.min(100, (inquiries / visitors) * 100) : 0;
+            return { key: pt.key, visitors, views, inquiries, inquiryRate };
+        });
+
+        const totalVisitors = Number(trafficPayload.totalVisitors) || 0;
+        const totalViews = Number(trafficPayload.totalViews) || 0;
+        const totalInquiries = enriched.reduce((sum, pt) => sum + pt.inquiries, 0);
+        const overallRate = totalVisitors > 0 ? Math.min(100, (totalInquiries / totalVisitors) * 100) : 0;
+
+        // Update 4 GSC KPI Toggle Tiles
+        const valVisitorsEl = document.getElementById('gsc-val-visitors');
+        const valViewsEl = document.getElementById('gsc-val-views');
+        const valRateEl = document.getElementById('gsc-val-inquiryRate');
+        const valInqEl = document.getElementById('gsc-val-inquiries');
+        if (valVisitorsEl) {
+            valVisitorsEl.textContent = formatGscCompact(totalVisitors);
+            valVisitorsEl.title = `${totalVisitors.toLocaleString()} unique visitors`;
+        }
+        if (valViewsEl) {
+            valViewsEl.textContent = formatGscCompact(totalViews);
+            valViewsEl.title = `${totalViews.toLocaleString()} page views`;
+        }
+        if (valRateEl) {
+            valRateEl.textContent = formatGscCompact(overallRate, true);
+            valRateEl.title = `${overallRate.toFixed(2)}% (${totalInquiries} inquiries / ${totalVisitors} visitors)`;
+        }
+        if (valInqEl) {
+            valInqEl.textContent = formatGscCompact(totalInquiries);
+            valInqEl.title = `${totalInquiries.toLocaleString()} total leads & owner requests`;
+        }
+
+        // Update Last Update text
+        const lastUpdateEl = document.getElementById('gsc-last-update');
+        if (lastUpdateEl) {
+            lastUpdateEl.textContent = formatRelativeUpdateText(trafficPayload.lastEventAt || new Date());
+        }
+
+        const activeMetrics = performanceState.activeMetrics.length > 0
+            ? performanceState.activeMetrics
+            : ['visitors'];
+
+        // Axis mapping: 1st active metric -> yLeft, 2nd -> yRight, 3rd/4th -> hidden dedicated scales
+        const axisMap = {};
+        activeMetrics.forEach((mKey, idx) => {
+            if (idx === 0) axisMap[mKey] = 'yLeft';
+            else if (idx === 1) axisMap[mKey] = 'yRight';
+            else axisMap[mKey] = `yExtra${idx}`;
+        });
+
+        const leftMetric = GSC_METRIC_CONFIG[activeMetrics[0]];
+        const rightMetric = activeMetrics[1] ? GSC_METRIC_CONFIG[activeMetrics[1]] : null;
+
+        const leftAxisCaption = document.getElementById('gsc-left-axis-label');
+        const rightAxisCaption = document.getElementById('gsc-right-axis-label');
+        if (leftAxisCaption) leftAxisCaption.textContent = leftMetric ? leftMetric.axisLabel : '';
+        if (rightAxisCaption) rightAxisCaption.textContent = rightMetric ? rightMetric.axisLabel : '';
+
+        // Update footer legend & summary
+        const legendEl = document.getElementById('gsc-active-legend');
+        if (legendEl) {
+            legendEl.innerHTML = activeMetrics.map(mKey => {
+                const cfg = GSC_METRIC_CONFIG[mKey];
+                return `<span class="gsc-legend-item"><span class="gsc-legend-swatch" style="background:${cfg.color};"></span><span>${escapeHtml(cfg.label)}</span></span>`;
+            }).join('');
+        }
+
+        const summaryEl = document.getElementById('visitor-chart-summary');
+        if (summaryEl) {
+            const rangeMeta = GSC_RANGE_META[performanceState.range] || GSC_RANGE_META['90d'];
+            const scopeParts = [];
+            if (performanceState.cityFilter && performanceState.cityFilter !== 'all') scopeParts.push(performanceState.cityFilter);
+            if (performanceState.parkFilter && performanceState.parkFilter !== 'all') scopeParts.push(performanceState.parkFilter);
+            const scopePrefix = scopeParts.length > 0 ? `<strong>${escapeHtml(scopeParts.join(' · '))}</strong> &bull; ` : '';
+            const extraNote = trafficPayload.filterNeedsRpc
+                ? ' · <span style="color:#d97706;">Run optional SQL RPC for server-filtered 24h precision</span>'
+                : '';
+            summaryEl.innerHTML = `${scopePrefix}Last ${escapeHtml(rangeMeta.label)} &bull; <strong>${totalVisitors.toLocaleString()}</strong> visitors &bull; <strong>${totalViews.toLocaleString()}</strong> views &bull; <strong>${totalInquiries.toLocaleString()}</strong> inquiries${extraNote}`;
+        }
+
+        const labels = enriched.map(pt => formatGscBucketLabel(pt.key, gran, false));
+        const tooltipTitles = enriched.map(pt => formatGscBucketLabel(pt.key, gran, true));
+
+        const datasets = activeMetrics.map(mKey => {
+            const cfg = GSC_METRIC_CONFIG[mKey];
+            return {
+                label: cfg.label,
+                metricKey: mKey,
+                data: enriched.map(pt => Number(pt[mKey]) || 0),
+                yAxisID: axisMap[mKey],
+                borderColor: cfg.color,
+                backgroundColor: cfg.color,
+                borderWidth: 2,
+                fill: false,
+                tension: 0.14,
+                pointRadius: enriched.length <= 8 ? 3 : 0,
+                pointHoverRadius: 5,
+                pointHoverBackgroundColor: '#ffffff',
+                pointHoverBorderColor: cfg.color,
+                pointHoverBorderWidth: 2.5
+            };
+        });
+
+        const scales = {
+            x: {
+                grid: { display: false },
+                border: { color: '#e5e7eb' },
+                ticks: {
+                    color: '#5f6368',
+                    font: { size: 11 },
+                    maxRotation: 0,
+                    autoSkip: true,
+                    maxTicksLimit: gran === 'hour' ? 8 : (enriched.length > 60 ? 10 : 12)
+                }
+            },
+            yLeft: {
+                type: 'linear',
+                position: 'left',
+                beginAtZero: true,
+                border: { display: false },
+                grid: { color: '#eceff1' },
+                ticks: {
+                    color: '#5f6368',
+                    font: { size: 11 },
+                    maxTicksLimit: 4,
+                    callback: (val) => formatGscAxisTick(val, Boolean(leftMetric && leftMetric.isPercent))
+                }
+            }
+        };
+
+        if (rightMetric) {
+            scales.yRight = {
+                type: 'linear',
+                position: 'right',
+                beginAtZero: true,
+                border: { display: false },
+                grid: { drawOnChartArea: false },
+                ticks: {
+                    color: '#5f6368',
+                    font: { size: 11 },
+                    maxTicksLimit: 4,
+                    callback: (val) => formatGscAxisTick(val, Boolean(rightMetric.isPercent))
+                }
+            };
+        }
+
+        activeMetrics.slice(2).forEach((mKey, idx) => {
+            scales[`yExtra${idx + 2}`] = {
+                type: 'linear',
+                position: 'right',
+                display: false,
+                beginAtZero: true
+            };
+        });
+
+        const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 220 },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#ffffff',
+                    titleColor: '#202124',
+                    bodyColor: '#3c4043',
+                    borderColor: '#dadce0',
+                    borderWidth: 1,
+                    padding: 11,
+                    cornerRadius: 8,
+                    boxPadding: 5,
+                    usePointStyle: true,
+                    titleFont: { size: 12, weight: '600' },
+                    bodyFont: { size: 12, weight: '500' },
+                    callbacks: {
+                        title: (items) => {
+                            if (!items || !items.length) return '';
+                            const idx = items[0].dataIndex;
+                            return tooltipTitles[idx] || items[0].label;
+                        },
+                        label: (ctx) => {
+                            const mKey = ctx.dataset.metricKey;
+                            const cfg = GSC_METRIC_CONFIG[mKey];
+                            const raw = Number(ctx.parsed.y) || 0;
+                            const formatted = cfg && cfg.isPercent
+                                ? `${raw.toFixed(1)}%`
+                                : Math.round(raw).toLocaleString();
+                            return ` ${ctx.dataset.label}: ${formatted}`;
+                        }
+                    }
+                }
+            },
+            scales
+        };
 
         if (trafficChartInstance) {
-            trafficChartInstance.data.labels = labels;
-            trafficChartInstance.data.datasets = [{
-                label: 'Unique Visitors',
-                data: values,
-                borderColor: lineColor,
-                backgroundColor: fillColor,
-                borderWidth: 2,
-                fill: true,
-                tension: 0.4,
-                pointRadius: 3,
-                pointHoverRadius: 5
-            }];
-            trafficChartInstance.options.scales.x.ticks.maxTicksLimit = 12;
-            trafficChartInstance.update();
-            return;
+            trafficChartInstance.destroy();
+            trafficChartInstance = null;
         }
+        const existingChart = typeof Chart.getChart === 'function' ? Chart.getChart(canvas) : null;
+        if (existingChart) existingChart.destroy();
 
         trafficChartInstance = new Chart(canvas, {
             type: 'line',
-            data: {
-                labels,
-                datasets: [{
-                    label: 'Unique Visitors',
-                    data: values,
-                    borderColor: lineColor,
-                    backgroundColor: fillColor,
-                    borderWidth: 2,
-                    fill: true,
-                    tension: 0.4,
-                    pointRadius: 3,
-                    pointHoverRadius: 5
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                interaction: {
-                    mode: 'index',
-                    intersect: false
-                },
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#0f172a',
-                        titleFont: { size: 12, weight: 'bold' },
-                        bodyFont: { size: 11 },
-                        padding: 10,
-                        cornerRadius: 8
-                    }
-                },
-                scales: {
-                    y: { beginAtZero: true, ticks: { precision: 0 }, grid: { borderDash: [2, 4], color: '#e5e7eb' } },
-                    x: { grid: { display: false }, ticks: { font: { size: 10.5 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } }
-                }
-            }
+            data: { labels, datasets },
+            options: chartOptions,
+            plugins: [gscCrosshairPlugin]
         });
+    }
+
+    function populateGscParkFilter(city) {
+        const parkSel = document.getElementById('gsc-filter-park');
+        if (!parkSel) return;
+        const prevVal = performanceState.parkFilter || 'all';
+        parkSel.innerHTML = '<option value="all">All Parks</option>';
+
+        const allowedParks = typeof getAgentAssignedParks === 'function' ? getAgentAssignedParks() : null;
+        if (city && city !== 'all' && typeof parks === 'object' && parks && Array.isArray(parks[city])) {
+            let added = 0;
+            parks[city].forEach(park => {
+                const pName = typeof park === 'string' ? park : (park && park.name ? park.name : '');
+                const isHidden = typeof park === 'object' && park && park.hidden;
+                if (!pName || isHidden) return;
+                if (allowedParks !== null && typeof isParkAllowed === 'function' && !isParkAllowed(pName, allowedParks)) return;
+                const opt = document.createElement('option');
+                opt.value = pName;
+                opt.textContent = pName;
+                parkSel.appendChild(opt);
+                added += 1;
+            });
+            parkSel.disabled = added === 0;
+        } else {
+            parkSel.disabled = true;
+        }
+
+        if (!parkSel.disabled && Array.from(parkSel.options).some(o => o.value === prevVal)) {
+            parkSel.value = prevVal;
+            performanceState.parkFilter = prevVal;
+        } else {
+            parkSel.value = 'all';
+            performanceState.parkFilter = 'all';
+        }
+        const pill = parkSel.closest('.gsc-filter-pill');
+        if (pill) pill.classList.toggle('is-filtered', performanceState.parkFilter !== 'all');
+    }
+    window.populateGscParkFilter = populateGscParkFilter;
+
+    function syncPerformanceControlsUi() {
+        const range = performanceState.range;
+        const meta = GSC_RANGE_META[range] || GSC_RANGE_META['90d'];
+
+        // Date range segmented buttons
+        document.querySelectorAll('#overview-performance-section .gsc-seg-btn[data-range]').forEach(btn => {
+            btn.setAttribute('aria-pressed', btn.dataset.range === range ? 'true' : 'false');
+        });
+
+        // "More" range button state
+        const isMoreRange = range === '180d' || range === '365d';
+        const moreBtn = document.getElementById('gsc-more-range-btn');
+        const moreLabel = document.getElementById('gsc-more-range-label');
+        if (moreBtn) {
+            moreBtn.setAttribute('aria-pressed', isMoreRange ? 'true' : 'false');
+        }
+        if (moreLabel) {
+            moreLabel.textContent = isMoreRange ? meta.label : 'More';
+        }
+        document.querySelectorAll('#gsc-more-range-menu [data-range]').forEach(item => {
+            item.setAttribute('aria-checked', item.dataset.range === range ? 'true' : 'false');
+        });
+
+        // Granularity select options
+        const granSelect = document.getElementById('gsc-granularity-select');
+        if (granSelect) {
+            Array.from(granSelect.options).forEach(opt => {
+                const allowed = meta.allowedGrans.includes(opt.value);
+                opt.hidden = !allowed;
+                opt.disabled = !allowed;
+            });
+            if (!meta.allowedGrans.includes(performanceState.granularity)) {
+                performanceState.granularity = meta.defaultGran;
+            }
+            granSelect.value = performanceState.granularity;
+        }
+
+        // City & Park filter pills
+        const citySel = document.getElementById('gsc-filter-city');
+        if (citySel) {
+            if (Array.from(citySel.options).some(o => o.value === performanceState.cityFilter)) {
+                citySel.value = performanceState.cityFilter;
+            } else {
+                performanceState.cityFilter = 'all';
+                citySel.value = 'all';
+            }
+            const cityPill = citySel.closest('.gsc-filter-pill');
+            if (cityPill) cityPill.classList.toggle('is-filtered', performanceState.cityFilter !== 'all');
+        }
+        const parkSel = document.getElementById('gsc-filter-park');
+        if (parkSel) {
+            const parkPill = parkSel.closest('.gsc-filter-pill');
+            if (parkPill) parkPill.classList.toggle('is-filtered', performanceState.parkFilter !== 'all');
+        }
+
+        // Source & Page filter pills
+        const sourceSel = document.getElementById('gsc-filter-source');
+        if (sourceSel) {
+            sourceSel.value = performanceState.sourceFilter;
+            const pill = sourceSel.closest('.gsc-filter-pill');
+            if (pill) pill.classList.toggle('is-filtered', performanceState.sourceFilter !== 'all');
+        }
+        const pagePill = document.getElementById('gsc-page-filter-pill');
+        const pageSel = document.getElementById('gsc-filter-page');
+        const addFilterBtn = document.getElementById('gsc-add-filter-btn');
+        if (pagePill) pagePill.hidden = !performanceState.pageFilterVisible;
+        if (addFilterBtn) addFilterBtn.hidden = performanceState.pageFilterVisible;
+        if (pageSel) {
+            pageSel.value = performanceState.pageFilter;
+            if (pagePill) pagePill.classList.toggle('is-filtered', performanceState.pageFilter !== 'all');
+        }
+
+        // Metric toggle tiles
+        document.querySelectorAll('#overview-performance-section .gsc-metric-tile[data-metric]').forEach(tile => {
+            const isOn = performanceState.activeMetrics.includes(tile.dataset.metric);
+            tile.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+        });
+    }
+
+    async function loadPerformanceAnalytics(force = false) {
+        const canvas = document.getElementById('trafficChart');
+        if (!canvas || typeof Chart === 'undefined') return;
+
+        syncPerformanceControlsUi();
+
+        const cacheKey = `${performanceState.range}|${performanceState.granularity}|${performanceState.cityFilter}|${performanceState.parkFilter}|${performanceState.pageFilter}|${performanceState.sourceFilter}`;
+        const nowTs = Date.now();
+        if (!force && performanceState.lastCacheKey === cacheKey) {
+            if (performanceState.inflightPromise) return performanceState.inflightPromise;
+            if (performanceState.lastTrafficData && (nowTs - performanceState.lastFetchTs) < VISITOR_RPC_COOLDOWN_MS) {
+                // Re-merge fresh leads/owner counts without hitting Supabase again
+                renderPerformanceChartFromPayload(performanceState.lastTrafficData);
+                return;
+            }
+        }
+
+        performanceState.lastCacheKey = cacheKey;
+        performanceState.lastFetchTs = nowTs;
+
+        const summaryEl = document.getElementById('visitor-chart-summary');
+        if (summaryEl) {
+            summaryEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:4px;"></i> Loading performance data…';
+        }
+
+        const run = (async () => {
+            const payload = await fetchPerformanceTrafficPayload(
+                performanceState.range,
+                performanceState.granularity,
+                performanceState.pageFilter,
+                performanceState.sourceFilter,
+                performanceState.cityFilter,
+                performanceState.parkFilter
+            );
+            performanceState.lastTrafficData = payload;
+            renderPerformanceChartFromPayload(payload);
+        })().finally(() => {
+            if (performanceState.inflightPromise === run) performanceState.inflightPromise = null;
+        });
+
+        performanceState.inflightPromise = run;
+        return run;
+    }
+
+    window.setPerformanceRange = function(rangeKey) {
+        if (!GSC_RANGE_META[rangeKey]) return;
+        const prevMeta = GSC_RANGE_META[performanceState.range] || GSC_RANGE_META['90d'];
+        const nextMeta = GSC_RANGE_META[rangeKey];
+        performanceState.range = rangeKey;
+        if (!nextMeta.allowedGrans.includes(performanceState.granularity) || prevMeta.defaultGran !== nextMeta.defaultGran) {
+            performanceState.granularity = nextMeta.defaultGran;
+        }
+        syncPerformanceControlsUi();
+        announceGscStatus(`Showing last ${nextMeta.label}`);
+        loadPerformanceAnalytics(true);
     };
+
+    window.togglePerformanceMetric = function(metricKey) {
+        if (!GSC_METRIC_CONFIG[metricKey]) return;
+        const idx = performanceState.activeMetrics.indexOf(metricKey);
+        if (idx > -1) {
+            if (performanceState.activeMetrics.length <= 1) {
+                announceGscStatus('At least one metric must remain selected.');
+                return;
+            }
+            performanceState.activeMetrics.splice(idx, 1);
+        } else {
+            performanceState.activeMetrics.push(metricKey);
+        }
+        syncPerformanceControlsUi();
+        const cfg = GSC_METRIC_CONFIG[metricKey];
+        announceGscStatus(`${cfg.label} ${idx > -1 ? 'hidden' : 'shown'}`);
+        if (performanceState.lastTrafficData) {
+            renderPerformanceChartFromPayload(performanceState.lastTrafficData);
+        } else {
+            loadPerformanceAnalytics(true);
+        }
+    };
+
+    // Backwards-compatible exports for existing callers across dashboard.js
+    window.currentVisitorMode = 'daily';
+    window.currentDailyRange = 90;
+    window.setVisitorChartMode = function(mode) {
+        window.currentVisitorMode = mode || 'daily';
+        if (mode === 'monthly') {
+            performanceState.range = '365d';
+            performanceState.granularity = 'month';
+        } else {
+            performanceState.range = '28d';
+            performanceState.granularity = 'day';
+        }
+        loadPerformanceAnalytics(true);
+    };
+    window.changeDailyVisitorRange = function(days) {
+        const d = parseInt(days, 10) || 28;
+        if (d <= 1) window.setPerformanceRange('24h');
+        else if (d <= 7) window.setPerformanceRange('7d');
+        else if (d <= 30) window.setPerformanceRange('28d');
+        else if (d <= 95) window.setPerformanceRange('90d');
+        else if (d <= 185) window.setPerformanceRange('180d');
+        else window.setPerformanceRange('365d');
+    };
+    window.renderVisitorChart = function(force = false) {
+        return loadPerformanceAnalytics(force);
+    };
+    window.loadDailyVisitorTrend = function(canvas, daysCount, lineColor, fillColor, force = false) {
+        return loadPerformanceAnalytics(force);
+    };
+    window.loadVisitorTrend = function(canvas, lineColor, fillColor, force = false) {
+        return loadPerformanceAnalytics(force);
+    };
+
+    // Wire up Google Search Console Performance Panel interactive controls
+    (function initPerformanceAnalyticsControls() {
+        const section = document.getElementById('overview-performance-section');
+        if (!section) return;
+
+        // Date range segmented buttons
+        section.querySelectorAll('.gsc-seg-btn[data-range]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                window.setPerformanceRange(btn.dataset.range);
+            });
+        });
+
+        // "More" dropdown menu (6 months / 12 months)
+        const moreBtn = document.getElementById('gsc-more-range-btn');
+        const moreMenu = document.getElementById('gsc-more-range-menu');
+        const closeMoreMenu = (restoreFocus = false) => {
+            if (!moreMenu || moreMenu.hidden) return;
+            moreMenu.hidden = true;
+            if (moreBtn) {
+                moreBtn.setAttribute('aria-expanded', 'false');
+                if (restoreFocus) moreBtn.focus();
+            }
+        };
+        if (moreBtn && moreMenu) {
+            moreBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const willOpen = moreMenu.hidden;
+                moreMenu.hidden = !willOpen;
+                moreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+                if (willOpen) {
+                    const checked = moreMenu.querySelector('[aria-checked="true"]') || moreMenu.querySelector('button');
+                    if (checked && e.detail === 0) checked.focus();
+                }
+            });
+            moreBtn.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    moreMenu.hidden = false;
+                    moreBtn.setAttribute('aria-expanded', 'true');
+                    const first = moreMenu.querySelector('button');
+                    if (first) first.focus();
+                }
+            });
+            moreMenu.addEventListener('click', (e) => {
+                const item = e.target.closest('button[data-range]');
+                if (!item) return;
+                closeMoreMenu(false);
+                window.setPerformanceRange(item.dataset.range);
+            });
+            moreMenu.addEventListener('keydown', (e) => {
+                const items = Array.from(moreMenu.querySelectorAll('button'));
+                const cur = items.indexOf(document.activeElement);
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeMoreMenu(true);
+                } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    const next = cur < 0 ? 0 : (cur + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+                    items[next].focus();
+                } else if (e.key === 'Home') {
+                    e.preventDefault();
+                    if (items[0]) items[0].focus();
+                } else if (e.key === 'End') {
+                    e.preventDefault();
+                    if (items[items.length - 1]) items[items.length - 1].focus();
+                } else if (e.key === 'Tab') {
+                    closeMoreMenu(false);
+                }
+            });
+            document.addEventListener('click', (e) => {
+                if (!moreMenu.hidden && !moreMenu.contains(e.target) && e.target !== moreBtn) {
+                    closeMoreMenu(false);
+                }
+            });
+        }
+
+        // City & Park cascading filters
+        const citySel = document.getElementById('gsc-filter-city');
+        const parkSel = document.getElementById('gsc-filter-park');
+        if (citySel) {
+            citySel.addEventListener('change', () => {
+                performanceState.cityFilter = citySel.value || 'all';
+                performanceState.parkFilter = 'all';
+                populateGscParkFilter(performanceState.cityFilter);
+                announceGscStatus(performanceState.cityFilter === 'all' ? 'Showing all cities' : `Filtered by ${performanceState.cityFilter}`);
+                loadPerformanceAnalytics(true);
+            });
+        }
+        if (parkSel) {
+            parkSel.addEventListener('change', () => {
+                performanceState.parkFilter = parkSel.value || 'all';
+                syncPerformanceControlsUi();
+                announceGscStatus(performanceState.parkFilter === 'all' ? 'Showing all parks' : `Filtered by ${performanceState.parkFilter}`);
+                loadPerformanceAnalytics(true);
+            });
+        }
+        populateGscParkFilter(performanceState.cityFilter);
+
+        // Traffic source filter
+        const sourceSel = document.getElementById('gsc-filter-source');
+        if (sourceSel) {
+            sourceSel.addEventListener('change', () => {
+                performanceState.sourceFilter = sourceSel.value || 'all';
+                loadPerformanceAnalytics(true);
+            });
+        }
+
+        // "+ Add filter" & Page filter pill
+        const addFilterBtn = document.getElementById('gsc-add-filter-btn');
+        const pageSel = document.getElementById('gsc-filter-page');
+        const removePageBtn = document.getElementById('gsc-remove-page-filter');
+        if (addFilterBtn) {
+            addFilterBtn.addEventListener('click', () => {
+                performanceState.pageFilterVisible = true;
+                syncPerformanceControlsUi();
+                if (pageSel) pageSel.focus();
+            });
+        }
+        if (pageSel) {
+            pageSel.addEventListener('change', () => {
+                performanceState.pageFilter = pageSel.value || 'all';
+                loadPerformanceAnalytics(true);
+            });
+        }
+        if (removePageBtn) {
+            removePageBtn.addEventListener('click', () => {
+                const wasFiltered = performanceState.pageFilter !== 'all';
+                performanceState.pageFilterVisible = false;
+                performanceState.pageFilter = 'all';
+                syncPerformanceControlsUi();
+                if (addFilterBtn) addFilterBtn.focus();
+                if (wasFiltered) loadPerformanceAnalytics(true);
+            });
+        }
+
+        // Granularity selector
+        const granSel = document.getElementById('gsc-granularity-select');
+        if (granSel) {
+            granSel.addEventListener('change', () => {
+                performanceState.granularity = granSel.value || 'day';
+                loadPerformanceAnalytics(true);
+            });
+        }
+
+        // Metric toggle tiles
+        section.querySelectorAll('.gsc-metric-tile[data-metric]').forEach(tile => {
+            tile.addEventListener('click', () => {
+                window.togglePerformanceMetric(tile.dataset.metric);
+            });
+        });
+
+        // Refresh button & Last update click
+        const refreshBtn = document.getElementById('gsc-refresh-btn');
+        const lastUpdateBtn = document.getElementById('gsc-last-update');
+        const handleRefresh = () => {
+            loadPerformanceAnalytics(true);
+            if (typeof window.loadDailyVisitorStats === 'function') window.loadDailyVisitorStats(true);
+            if (typeof window.loadVisitorStats === 'function') window.loadVisitorStats(true);
+            announceGscStatus('Performance analytics refreshed');
+        };
+        if (refreshBtn) refreshBtn.addEventListener('click', handleRefresh);
+        if (lastUpdateBtn) lastUpdateBtn.addEventListener('click', handleRefresh);
+
+        // Roving tabindex fallback for toolbar when native focusgroup is unavailable
+        const toolbar = document.getElementById('gsc-filter-toolbar');
+        if (toolbar && !('focusGroup' in HTMLElement.prototype)) {
+            const getToolbarItems = () => Array.from(toolbar.querySelectorAll('button:not([hidden]), select:not([hidden])'))
+                .filter(el => !el.closest('[hidden]') && !el.closest('.gsc-dropdown-menu'));
+            const initItems = getToolbarItems();
+            initItems.forEach((el, i) => { el.tabIndex = i === 0 ? 0 : -1; });
+            toolbar.addEventListener('focusin', (e) => {
+                const items = getToolbarItems();
+                if (items.includes(e.target)) {
+                    items.forEach(el => { el.tabIndex = el === e.target ? 0 : -1; });
+                }
+            });
+            toolbar.addEventListener('keydown', (e) => {
+                if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+                if (document.activeElement && document.activeElement.tagName === 'SELECT') return;
+                const items = getToolbarItems();
+                const idx = items.indexOf(document.activeElement);
+                if (idx < 0) return;
+                e.preventDefault();
+                const nextIdx = e.key === 'Home' ? 0 : (e.key === 'End' ? items.length - 1 : (idx + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length);
+                items[nextIdx].focus();
+            });
+        }
+
+        syncPerformanceControlsUi();
+    })();
 
     // Load Daily Visitors KPI Metric from Supabase (deduplicated)
     window.loadDailyVisitorStats = async function(force = false) {
@@ -14783,15 +16257,7 @@ ON CONFLICT (username) DO NOTHING;`);
             leadsChartInstance.data.datasets[0].backgroundColor = hexToRgba(primary, 0.12);
             leadsChartInstance.update();
         }
-        if (typeof trafficChartInstance !== 'undefined' && trafficChartInstance) {
-            trafficChartInstance.data.datasets[0].backgroundColor = [
-                primary,
-                hexToRgba(primary, 0.75),
-                hexToRgba(primary, 0.5),
-                hexToRgba(primary, 0.3)
-            ];
-            trafficChartInstance.update();
-        }
+        // GSC Performance chart uses fixed high-contrast metric colors (blue/purple/teal/orange)
 
         // Highlight preset card dynamically
         const activePresetKey = b.preset || 'emerald';
@@ -17627,7 +19093,7 @@ ON CONFLICT (username) DO NOTHING;`);
             { id: 'unassigned-property-city-filter', emptyVal: 'All', emptyLabel: 'All Cities' },
             { id: 'park-city-filter', emptyVal: 'All', emptyLabel: 'All Cities' },
             { id: 'unassigned-park-city-filter', emptyVal: 'All', emptyLabel: 'All Cities' },
-            { id: 'chart-filter-city', emptyVal: 'all', emptyLabel: 'All Cities' },
+            { id: 'gsc-filter-city', emptyVal: 'all', emptyLabel: 'All Cities' },
             { id: 'insight-input-city', emptyVal: 'Klang Valley', emptyLabel: 'All Klang Valley' },
             { id: 'insights-auto-focus-city', emptyVal: '', emptyLabel: 'Auto-Rotate All Cities' },
             { id: 'insights-public-city', emptyVal: '', emptyLabel: 'All Klang Valley / Malaysia' },
