@@ -22,6 +22,7 @@ const {
     buildPropertySlug,
     resolveAgentForProperty,
     getCurrentMonthYear,
+    isMeaningfulSpec,
     buildWhatsAppUrl
 } = require('./_supabase');
 
@@ -29,10 +30,12 @@ const {
     PARK_PROFILES,
     findCuratedParkByName,
     getCanonicalParkSlug,
-    propertyBelongsToPark
+    propertyBelongsToPark,
+    getFooterFeaturedParks
 } = require('./_park-profiles');
 
 const {
+    FOOTER_FEATURED_PARKS,
     renderStandardPropertyCardHtml,
     renderSsrPage
 } = require('./_ssr-layout');
@@ -216,14 +219,14 @@ async function handler(req, res) {
         ['City / Area', `${escapeHtml(city)}, Selangor`],
         ['Road / Address', prop.road ? escapeHtml(prop.road) : ''],
         ['Land Tenure', prop.tenure ? escapeHtml(prop.tenure) : ''],
-        ['Land Area', prop.landArea ? escapeHtml(prop.landArea) : ''],
-        ['Built-Up Area', prop.builtUp ? escapeHtml(prop.builtUp) : ''],
-        ['Power Supply', prop.power ? escapeHtml(prop.power) : ''],
-        ['Ceiling Height', prop.ceilingHeight ? escapeHtml(prop.ceilingHeight) : ''],
-        ['Floor Loading', prop.floorLoad ? escapeHtml(prop.floorLoad) : ''],
-        ['Loading Bay', prop.loadingBay ? escapeHtml(prop.loadingBay) : ''],
-        ['Cargo / Service Lift', prop.lift ? escapeHtml(prop.lift) : ''],
-        ['Approved Usage', prop.usage ? escapeHtml(prop.usage) : ''],
+        ['Land Area', isMeaningfulSpec(prop.landArea) ? escapeHtml(prop.landArea) : ''],
+        ['Built-Up Area', isMeaningfulSpec(prop.builtUp) ? escapeHtml(prop.builtUp) : ''],
+        ['Power Supply', isMeaningfulSpec(prop.power) ? escapeHtml(/amp/i.test(prop.power) ? prop.power : `${prop.power} Amp`) : ''],
+        ['Ceiling Height', isMeaningfulSpec(prop.ceilingHeight) ? escapeHtml(/ft|m\b/i.test(prop.ceilingHeight) ? prop.ceilingHeight : `${prop.ceilingHeight} ft`) : ''],
+        ['Floor Loading', isMeaningfulSpec(prop.floorLoad) ? escapeHtml(/kn|ton/i.test(prop.floorLoad) ? prop.floorLoad : `${prop.floorLoad} kN/m²`) : ''],
+        ['Loading Bay', isMeaningfulSpec(prop.loadingBay) ? escapeHtml(prop.loadingBay) : ''],
+        ['Cargo / Service Lift', isMeaningfulSpec(prop.lift) ? escapeHtml(prop.lift) : ''],
+        ['Approved Usage', isMeaningfulSpec(prop.usage) ? escapeHtml(prop.usage) : ''],
         ['Listing Status', escapeHtml(prop.status || 'Active')]
     ].filter(([, val]) => val && String(val).trim() !== '');
 
@@ -359,21 +362,21 @@ async function handler(req, res) {
                 <div class="location-stat-card">
                     <span class="loc-stat-icon" aria-hidden="true"><i class="fa-solid fa-building"></i></span>
                     <div class="loc-stat-meta">
-                        <div class="location-stat-val">${escapeHtml(prop.builtUp || 'Upon Request')}</div>
+                        <div class="location-stat-val">${escapeHtml(isMeaningfulSpec(prop.builtUp) ? (/sq|ft|sf|acre|m2|m²/i.test(prop.builtUp) ? prop.builtUp : `${prop.builtUp} sqft`) : 'Upon Request')}</div>
                         <div class="location-stat-label">Built-Up Area</div>
                     </div>
                 </div>
                 <div class="location-stat-card">
                     <span class="loc-stat-icon" aria-hidden="true"><i class="fa-solid fa-vector-square"></i></span>
                     <div class="loc-stat-meta">
-                        <div class="location-stat-val">${escapeHtml(prop.landArea || 'Upon Request')}</div>
+                        <div class="location-stat-val">${escapeHtml(isMeaningfulSpec(prop.landArea) ? (/sq|ft|sf|acre|m2|m²/i.test(prop.landArea) ? prop.landArea : `${prop.landArea} sqft`) : 'Upon Request')}</div>
                         <div class="location-stat-label">Land Area</div>
                     </div>
                 </div>
                 <div class="location-stat-card">
                     <span class="loc-stat-icon" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>
                     <div class="loc-stat-meta">
-                        <div class="location-stat-val">${escapeHtml(prop.power || '3-Phase Supply')}</div>
+                        <div class="location-stat-val">${escapeHtml(isMeaningfulSpec(prop.power) ? (/amp/i.test(prop.power) ? prop.power : `${prop.power} Amp`) : '3-Phase Supply')}</div>
                         <div class="location-stat-label">Power Supply</div>
                     </div>
                 </div>
@@ -493,6 +496,9 @@ async function handler(req, res) {
         </div>
     </section>` : ''}`;
 
+    const activeAllForFooter = properties.filter(isActiveStatus);
+    const footerParks = getFooterFeaturedParks(parks, activeAllForFooter, FOOTER_FEATURED_PARKS);
+
     const html = renderSsrPage({
         title: metaTitle,
         description: metaDesc,
@@ -503,6 +509,7 @@ async function handler(req, res) {
         jsonLdGraph,
         branding,
         activeCitySlug: citySlug,
+        featuredParks: footerParks,
         bodyHtml,
         whatsappUrl: waUrl
     });

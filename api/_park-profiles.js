@@ -264,11 +264,13 @@ const PARK_PROFILES = [
         bmSummary: 'Kilang pegangan bebas (Freehold), ibu pejabat korporat dan bilik pameran di Hicom-Glenmarie Industrial Park, Seksyen U1 Shah Alam.',
         facts: {
             tenure: 'Freehold (Pegangan Bebas)',
-            propertyType: 'Detached Factory, Semi-D Factory & Corporate HQ Showroom',
-            landArea: '10,000 – 80,000+ sq ft',
-            builtUp: '8,000 – 65,000+ sq ft',
+            propertyType: 'Detached Factory, Semi-D Factory, Link Factory & Corporate HQ Showroom',
+            landArea: '3,300 – 80,000+ sq ft',
+            builtUp: '2,760 – 65,000+ sq ft',
             powerSupply: '150 – 1,000+ Amp, 3-Phase',
-            ceilingHeight: '25 – 40 ft Clear Height'
+            floorLoading: '10 – 25 kN/m²',
+            ceilingHeight: '25 – 40 ft Clear Height',
+            roadWidth: 'Wide Corporate Industrial Boulevards'
         },
         highways: [
             'Federal Highway — 2 mins',
@@ -290,6 +292,14 @@ const PARK_PROFILES = [
             {
                 q: 'Why do multinational headquarters choose Hicom-Glenmarie Industrial Park?',
                 a: 'Hicom-Glenmarie combines Freehold land titles, high-visibility corporate avenues, proximity to Petaling Jaya and Subang Jaya, and instant links to Federal Highway, NKVE, and Subang Airport.'
+            },
+            {
+                q: 'What types and sizes of factories are available in Hicom-Glenmarie?',
+                a: 'Hicom-Glenmarie offers 1.5-storey link factories (from ~3,300 sq ft land), 3-storey semi-detached corporate factories, and large detached corporate HQ buildings/showrooms spanning 10,000 to 80,000+ sq ft.'
+            },
+            {
+                q: 'Are factories in Hicom-Glenmarie Freehold or Leasehold?',
+                a: 'Hicom-Glenmarie Industrial Park in Section U1, Shah Alam is predominantly Freehold (Pegangan Bebas), making it one of the strongest capital-appreciation industrial enclaves in Klang Valley.'
             }
         ],
         matchKeywords: ['hicom-glenmarie', 'hicom glenmarie', 'glenmarie']
@@ -316,7 +326,10 @@ const PARK_PROFILES = [
             propertyType: 'Semi-Detached & Detached Corporate Factory',
             landArea: '12,000 – 50,000+ sq ft',
             builtUp: '9,000 – 45,000+ sq ft',
-            powerSupply: '150 – 600 Amp, 3-Phase'
+            powerSupply: '150 – 600 Amp, 3-Phase',
+            floorLoading: '10 – 20 kN/m²',
+            ceilingHeight: '26 – 35 ft Clear Height',
+            roadWidth: 'Wide Master-Planned Industrial Roads'
         },
         highways: [
             'Federal Highway — 2 mins',
@@ -336,6 +349,14 @@ const PARK_PROFILES = [
             {
                 q: 'Are factories in Temasya Industrial Park Freehold?',
                 a: 'Yes, Temasya Industrial Park in Glenmarie, Shah Alam is a coveted Freehold industrial enclave highly sought after for long-term corporate headquarters and automotive showrooms.'
+            },
+            {
+                q: 'What are typical land and built-up sizes in Temasya Industrial Park?',
+                a: 'Semi-detached and detached corporate factories in Temasya typically range from 12,000 to 50,000+ sq ft of land with 9,000 to 45,000+ sq ft of built-up area, suitable for HQ, showroom, and clean logistics.'
+            },
+            {
+                q: 'How is highway access from Temasya Industrial Park?',
+                a: 'Temasya sits 2 minutes from Federal Highway and 5 minutes from NKVE and ELITE, with quick access to Subang Jaya, Petaling Jaya, and Subang Airport (SZB).'
             }
         ],
         matchKeywords: ['temasya']
@@ -348,25 +369,30 @@ const PARK_PROFILES = [
         altNames: ['I-PARC 1', 'iParc 1', 'i-Parc1'],
         city: 'Shah Alam',
         citySlug: 'shah-alam',
-        section: 'Shah Alam (Seksyen 26 / Bukit Jelutong Corridor)',
+        section: 'Bukit Jelutong (Seksyen U8)',
         state: 'Selangor',
         heroImage: '/assets/images/drone_shahalam.jpg',
-        tagline: 'Freehold 3-Storey Semi-Detached Corporate Factories by Mah Sing in Shah Alam',
+        tagline: 'Freehold 3-Storey Semi-Detached Corporate Factories by Mah Sing in Bukit Jelutong, Shah Alam',
         metaTitleTemplate: 'i-Parc 1 @ Shah Alam (iParc 1) — Factory For Sale & Rent ({MONTH_YEAR}) | MyFactorySpace',
-        metaDescTemplate: 'Explore Freehold 3-storey semi-D factories for sale & rent at i-Parc 1 (iParc 1), Shah Alam. Mah Sing 4-in-1 corporate office, showroom & warehouse layouts. {PRICE_SNIPPET}',
-        summary: 'i-Parc 1 (also searched as I-PARC 1 or iParc 1) is part of Mah Sing Group’s acclaimed Freehold i-Parc corporate industrial series in Shah Alam, featuring modern 3-storey semi-detached factories built for combined corporate office, showroom, warehouse, and light production use.',
-        bmSummary: 'Kilang semi-D 3 tingkat pegangan bebas (Freehold) i-Parc 1 (iParc 1) di Shah Alam oleh Mah Sing untuk dijual dan disewa.',
+        metaDescTemplate: 'Explore Freehold 3-storey semi-D factories for sale & rent at i-Parc 1 (iParc 1), Bukit Jelutong, Shah Alam. 42 units by Mah Sing, 7,920–14,270 sqft land, 150A power. {PRICE_SNIPPET}',
+        summary: 'i-Parc 1 (also searched as I-PARC 1 or iParc 1) is the pioneer Freehold corporate factory development by Mah Sing Group Berhad in Bukit Jelutong (Seksyen U8), Shah Alam. Comprising 42 low-density 3-storey semi-detached factories, i-Parc 1 combines executive office, product showroom, warehouse, and clean production space with rapid NKVE and Guthrie Corridor Expressway (GCE) connectivity.',
+        bmSummary: 'Kilang semi-D 3 tingkat pegangan bebas (Freehold) i-Parc 1 (iParc 1) di Bukit Jelutong (Seksyen U8), Shah Alam oleh Mah Sing Group (42 unit eksklusif) untuk dijual dan disewa.',
         facts: {
             developer: 'Mah Sing Group Berhad',
             tenure: 'Freehold (Pegangan Bebas)',
             propertyType: '3-Storey Semi-Detached Corporate Factory',
+            totalUnits: '42 Low-Density Units',
+            landArea: '7,920 – 14,270 sq ft',
+            builtUp: '5,400 – 7,300 sq ft',
             powerSupply: '150 Amp, 3-Phase',
-            floorLoading: '10 kN/m² (Ground Floor)',
-            roadWidth: '66-ft Wide Internal Roads'
+            floorLoading: '7 kN/m² (Ground) / 5 kN/m² (Upper Floors)',
+            ceilingHeight: '16 ft (Ground) / 13 ft (Upper Floors)',
+            roadWidth: 'Wide Corporate Estate Roads'
         },
         highways: [
-            'NKVE, GCE & Federal Highway',
-            'KESAS & ELITE Connectivity'
+            'Guthrie Corridor Expressway (GCE) — 3 mins',
+            'NKVE Highway — 4 mins',
+            'ELITE & Federal Highway — 6 mins'
         ],
         suitableFor: [
             'Corporate Offices & Administration',
@@ -375,13 +401,21 @@ const PARK_PROFILES = [
             'Showrooms & Trade Outlets'
         ],
         highlights: [
-            'Freehold Mah Sing corporate factory design with modern corporate facade.',
-            'High corporate image ideal for SMEs and multinational branch operations.'
+            'Low-density Freehold estate of only 42 semi-detached corporate factories by Mah Sing Group.',
+            'Prime Bukit Jelutong (Seksyen U8) corporate address with direct GCE & NKVE links.'
         ],
         faqs: [
             {
                 q: 'What is the difference between i-Parc 1 and i-Parc 2 in Shah Alam?',
-                a: 'Both are Freehold 3-storey semi-detached corporate factory developments by Mah Sing Group Berhad featuring 4-in-1 office/showroom/warehouse layouts. i-Parc 2 sits specifically inside Hicom Industrial Park (Seksyen 26) near KESAS/ELITE with 64 units.'
+                a: 'Both are Freehold 3-storey semi-detached corporate factory developments by Mah Sing Group Berhad featuring 4-in-1 office/showroom/warehouse layouts. i-Parc 1 (42 units) is located in Bukit Jelutong (Seksyen U8) near GCE/NKVE, while i-Parc 2 (64 units) sits inside Hicom Industrial Park (Seksyen 26) near KESAS/ELITE.'
+            },
+            {
+                q: 'What are the land size and built-up dimensions of i-Parc 1 @ Shah Alam?',
+                a: 'i-Parc 1 units feature land areas from approximately 7,920 sq ft to 14,270 sq ft and built-up areas from 5,400 sq ft to 7,300 sq ft across 3-storey semi-detached corporate layouts.'
+            },
+            {
+                q: 'What power supply and floor loading do i-Parc 1 factories provide?',
+                a: 'Standard i-Parc 1 units are equipped with 150 Amp 3-phase power supply and floor loading of up to 7 kN/m² on the ground floor and 5 kN/m² on upper office floors.'
             }
         ],
         matchKeywords: ['i-parc 1', 'iparc 1', 'i-parc1', 'iparc1']
@@ -404,9 +438,13 @@ const PARK_PROFILES = [
         bmSummary: 'Kilang pembuatan, gudang dan tanah industri di Hicom 27 (Seksyen 27), Shah Alam berhampiran Lebuhraya ELITE dan KESAS.',
         facts: {
             tenure: 'Freehold / Leasehold (Plot-Dependent)',
-            propertyType: 'Detached Factory, Semi-D Factory & Warehouse',
+            propertyType: 'Detached Factory, Semi-D Factory & Heavy Warehouse',
+            landArea: '15,000 – 200,000+ sq ft',
+            builtUp: '10,000 – 150,000+ sq ft',
             powerSupply: '200 – 1,000+ Amp, 3-Phase',
-            floorLoading: '15 – 30 kN/m²'
+            floorLoading: '15 – 30 kN/m²',
+            ceilingHeight: '28 – 42 ft Clear Height',
+            roadWidth: 'Heavy Container Industrial Roads'
         },
         highways: [
             'ELITE Highway — 3 mins',
@@ -425,7 +463,15 @@ const PARK_PROFILES = [
         faqs: [
             {
                 q: 'Is Hicom 27 suitable for heavy manufacturing and high power loads?',
-                a: 'Yes. Seksyen 27 (Hicom) hosts major automotive and industrial manufacturers with dedicated high-amp TNB substations and heavy floor-loading slabs.'
+                a: 'Yes. Seksyen 27 (Hicom) hosts major automotive and industrial manufacturers with dedicated high-amp TNB substations (200A to 1,000+A) and heavy 15–30 kN/m² floor-loading slabs.'
+            },
+            {
+                q: 'What factory sizes are available in Hicom 27 (Seksyen 27 Shah Alam)?',
+                a: 'Hicom 27 features medium-to-large detached factories, semi-detached plants, and logistics warehouses ranging from 10,000 sq ft up to 150,000+ sq ft built-up.'
+            },
+            {
+                q: 'How close is Hicom 27 to ELITE and KESAS expressways?',
+                a: 'Hicom 27 is positioned just 3–4 minutes from both the ELITE and KESAS interchanges, giving direct freight corridors to KLIA, Subang Jaya, and Port Klang.'
             }
         ],
         matchKeywords: ['hicom 27', 'seksyen 27', 'section 27']
@@ -774,10 +820,157 @@ function propertyBelongsToPark(prop, parkName, profile) {
     return false;
 }
 
+function getHeroImageForCity(city) {
+    const c = String(city || '').toLowerCase();
+    if (c.includes('subang')) return '/assets/images/drone_subang.jpg';
+    if (c.includes('petaling') || c === 'pj') return '/assets/images/drone_pj.jpg';
+    if (c.includes('klang') || c.includes('port')) return '/assets/images/drone_klang.jpg';
+    return '/assets/images/drone_shahalam.jpg';
+}
+
+function buildDynamicDisplayName(name, city) {
+    const n = String(name || '').trim();
+    const c = String(city || '').trim();
+    if (!n) return c || 'Selangor Industrial Park';
+    if (!c || n.toLowerCase().includes(c.toLowerCase())) return n;
+    return `${n} @ ${c}`;
+}
+
+/**
+ * Unified Park Directory Discovery:
+ * Merges (1) curated PARK_PROFILES, (2) non-hidden Supabase `parks` table rows,
+ * and (3) any park names found on Active Supabase `properties` (respecting hidden flags).
+ */
+function discoverAllParkDirectoryEntries(parks, activeProperties) {
+    const safeParks = Array.isArray(parks) ? parks : [];
+    const safeProps = Array.isArray(activeProperties) ? activeProperties : [];
+    const hiddenParks = safeParks.filter(pk => pk && pk.hidden && pk.name);
+    const isExplicitlyHidden = (name) => hiddenParks.some(h => parksMatchLoose(h.name, name));
+
+    const entriesBySlug = new Map();
+
+    // 1. Curated flagship parks first
+    for (const profile of PARK_PROFILES) {
+        const dbPark = safeParks.find(pk => pk && !pk.hidden && parksMatchLoose(pk.name, profile.name)) || null;
+        const matchedListings = safeProps.filter(p => propertyBelongsToPark(p, profile.name, profile));
+        entriesBySlug.set(profile.slug, {
+            slug: profile.slug,
+            rawSlug: slugify(profile.name),
+            name: profile.name,
+            displayName: profile.displayName,
+            shortLabel: profile.name.length <= 26 && profile.displayName.length > 30 ? profile.name : profile.displayName.replace(/\s*@\s*Glenmarie,\s*Shah Alam/i, ''),
+            city: profile.city,
+            citySlug: profile.citySlug,
+            section: profile.section,
+            curated: true,
+            profile,
+            dbPark,
+            activeListings: matchedListings,
+            activeCount: matchedListings.length,
+            hasRichData: true
+        });
+    }
+
+    // 2. Non-hidden parks registered in Dashboard > Manage Parks
+    for (const pk of safeParks) {
+        if (!pk || pk.hidden || !pk.name) continue;
+        if (findCuratedParkByName(pk.name, pk.city)) continue;
+        const city = pk.city || 'Selangor';
+        const slug = getCanonicalParkSlug(pk.name, city);
+        if (!slug || entriesBySlug.has(slug)) continue;
+        const matchedListings = safeProps.filter(p => propertyBelongsToPark(p, pk.name, null));
+        const hasRichRemarks = Boolean(pk.remarks && pk.remarks.length >= 60);
+        entriesBySlug.set(slug, {
+            slug,
+            rawSlug: slugify(pk.name),
+            name: pk.name,
+            displayName: buildDynamicDisplayName(pk.name, city),
+            shortLabel: buildDynamicDisplayName(pk.name, city),
+            city,
+            citySlug: slugify(city) || 'shah-alam',
+            section: pk.section || city,
+            curated: false,
+            profile: null,
+            dbPark: pk,
+            activeListings: matchedListings,
+            activeCount: matchedListings.length,
+            hasRichData: matchedListings.length > 0 || hasRichRemarks
+        });
+    }
+
+    // 3. Auto-discovered parks directly from Active properties' `park` field
+    for (const prop of safeProps) {
+        const rawPark = String((prop && prop.park) || '').trim();
+        if (!rawPark || rawPark.length < 2) continue;
+        if (isExplicitlyHidden(rawPark)) continue;
+        const city = String(prop.location || 'Selangor').trim();
+        if (findCuratedParkByName(rawPark, city)) continue;
+
+        // Check if already matched by an existing dynamic entry
+        let alreadyExists = false;
+        for (const existing of entriesBySlug.values()) {
+            if (parksMatchLoose(existing.name, rawPark)) {
+                alreadyExists = true;
+                break;
+            }
+        }
+        if (alreadyExists) continue;
+
+        const slug = getCanonicalParkSlug(rawPark, city);
+        if (!slug || entriesBySlug.has(slug)) continue;
+
+        const matchedListings = safeProps.filter(p => propertyBelongsToPark(p, rawPark, null));
+        entriesBySlug.set(slug, {
+            slug,
+            rawSlug: slugify(rawPark),
+            name: rawPark,
+            displayName: buildDynamicDisplayName(rawPark, city),
+            shortLabel: buildDynamicDisplayName(rawPark, city),
+            city,
+            citySlug: slugify(city) || 'shah-alam',
+            section: prop.section || city,
+            curated: false,
+            profile: null,
+            dbPark: null,
+            activeListings: matchedListings,
+            activeCount: matchedListings.length,
+            hasRichData: matchedListings.length > 0
+        });
+    }
+
+    return Array.from(entriesBySlug.values());
+}
+
+/**
+ * Returns footer featured parks list: curated flagship parks + any active newly added parks.
+ */
+function getFooterFeaturedParks(parks, activeProperties, baseFooterParks) {
+    const entries = discoverAllParkDirectoryEntries(parks, activeProperties);
+    const out = Array.isArray(baseFooterParks) ? baseFooterParks.map(p => ({ ...p })) : [];
+    const seenHrefs = new Set(out.map(p => p.href));
+
+    for (const entry of entries) {
+        if (entry.curated) continue;
+        if (entry.activeCount <= 0) continue;
+        const href = `/parks/${entry.slug}`;
+        if (seenHrefs.has(href)) continue;
+        seenHrefs.add(href);
+        out.push({
+            label: entry.displayName,
+            href,
+            citySlug: entry.citySlug
+        });
+    }
+    return out;
+}
+
 module.exports = {
     PARK_PROFILES,
     findCuratedParkBySlug,
     findCuratedParkByName,
     getCanonicalParkSlug,
-    propertyBelongsToPark
+    propertyBelongsToPark,
+    getHeroImageForCity,
+    discoverAllParkDirectoryEntries,
+    getFooterFeaturedParks
 };

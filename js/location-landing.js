@@ -516,6 +516,78 @@
         ]
     };
 
+    function slugifyParkPart(text) {
+        return String(text || '')
+            .toLowerCase()
+            .normalize('NFKD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/&/g, ' and ')
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .replace(/-{2,}/g, '-');
+    }
+
+    function normParkKey(text) {
+        return String(text || '')
+            .toLowerCase()
+            .replace(/indisutrial/g, 'industrial')
+            .replace(/[^a-z0-9]+/g, '');
+    }
+
+    function renderParkHubLinksRow(chipsContainer, activeCityProps) {
+        if (!chipsContainer || !chipsContainer.parentNode) return;
+        const cityKey = currentCityData && currentCityData.slug ? currentCityData.slug : '';
+        const cityName = currentCityData && currentCityData.city ? currentCityData.city : '';
+        const baseLinks = (DEDICATED_PARK_HUB_LINKS[cityKey] || []).slice();
+        const seenKeys = new Set();
+        const seenHrefs = new Set();
+        baseLinks.forEach(item => {
+            seenHrefs.add(item.href.toLowerCase());
+            seenKeys.add(normParkKey(item.label));
+            seenKeys.add(normParkKey(item.href.replace(/^\/parks\//, '')));
+        });
+
+        // Auto-include any active property's park in this city (e.g. Nilam 2 or newly added parks)
+        if (Array.isArray(activeCityProps)) {
+            activeCityProps.forEach(p => {
+                if (!p || !p.park) return;
+                const st = String(p.status || 'Active').trim().toLowerCase();
+                if (st && st !== 'active' && st !== 'available' && st !== 'for sale' && st !== 'for rent') return;
+                const rawPark = String(p.park).trim();
+                if (rawPark.length < 2) return;
+                const pKey = normParkKey(rawPark);
+                for (const sk of seenKeys) {
+                    if (sk === pKey || (pKey.length >= 5 && sk.includes(pKey)) || (sk.length >= 5 && pKey.includes(sk))) {
+                        const n1 = (pKey.match(/\d+/g) || []).join(',');
+                        const n2 = (sk.match(/\d+/g) || []).join(',');
+                        if (!n1 || !n2 || n1 === n2) return;
+                    }
+                }
+                const base = slugifyParkPart(rawPark);
+                const cSlug = slugifyParkPart(p.location || cityName || cityKey);
+                const slug = (cSlug && !base.includes(cSlug)) ? `${base}-${cSlug}` : base;
+                if (!slug) return;
+                const href = `/parks/${slug}`;
+                if (seenHrefs.has(href.toLowerCase())) return;
+                seenHrefs.add(href.toLowerCase());
+                seenKeys.add(pKey);
+                baseLinks.push({ label: rawPark, href });
+            });
+        }
+
+        const existingHubRow = document.getElementById('location-park-hub-links');
+        if (existingHubRow) existingHubRow.remove();
+        if (baseLinks.length > 0) {
+            const row = document.createElement('div');
+            row.id = 'location-park-hub-links';
+            row.className = 'park-hub-links-row';
+            row.innerHTML = `<span class="park-hub-links-label">Full Park Guides:</span>` + baseLinks.map(item =>
+                `<a href="${escapeHtml(item.href)}" class="park-hub-link-pill">${escapeHtml(item.label)} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.68rem" aria-hidden="true"></i></a>`
+            ).join('');
+            chipsContainer.parentNode.appendChild(row);
+        }
+    }
+
     function renderIndustrialParksChips(parks) {
         const chipsContainer = document.getElementById('location-parks-chips');
         if (!chipsContainer) return;
@@ -541,20 +613,7 @@
             chipsContainer.innerHTML = '<p style="color: #64748b; font-size: 0.8rem; margin: 0;">No industrial parks registered for this area yet.</p>';
         }
 
-        // Render dedicated crawlable SEO Park Hub links below filter chips
-        const cityKey = currentCityData && currentCityData.slug ? currentCityData.slug : '';
-        const hubLinks = DEDICATED_PARK_HUB_LINKS[cityKey] || [];
-        const existingHubRow = document.getElementById('location-park-hub-links');
-        if (existingHubRow) existingHubRow.remove();
-        if (hubLinks.length > 0 && chipsContainer.parentNode) {
-            const row = document.createElement('div');
-            row.id = 'location-park-hub-links';
-            row.className = 'park-hub-links-row';
-            row.innerHTML = `<span class="park-hub-links-label">Full Park Guides:</span>` + hubLinks.map(item =>
-                `<a href="${escapeHtml(item.href)}" class="park-hub-link-pill">${escapeHtml(item.label)} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.68rem" aria-hidden="true"></i></a>`
-            ).join('');
-            chipsContainer.parentNode.appendChild(row);
-        }
+        renderParkHubLinksRow(chipsContainer, allLoadedCityProperties);
     }
 
     // Hydrate the location page UI
@@ -871,6 +930,7 @@
                     if (liveMatched.length > 0) {
                         allLoadedCityProperties = liveMatched;
                         renderPropertyCards(allLoadedCityProperties);
+                        renderParkHubLinksRow(document.getElementById('location-parks-chips'), allLoadedCityProperties);
                     }
                 }
 

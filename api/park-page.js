@@ -23,18 +23,20 @@ const {
     parksMatchLoose,
     resolveAgentForPark,
     getCurrentMonthYear,
+    isMeaningfulSpec,
     buildWhatsAppUrl
 } = require('./_supabase');
 
 const {
     PARK_PROFILES,
     findCuratedParkBySlug,
-    findCuratedParkByName,
-    getCanonicalParkSlug,
-    propertyBelongsToPark
+    getHeroImageForCity,
+    discoverAllParkDirectoryEntries,
+    getFooterFeaturedParks
 } = require('./_park-profiles');
 
 const {
+    FOOTER_FEATURED_PARKS,
     renderStandardPropertyCardHtml,
     renderSsrPage
 } = require('./_ssr-layout');
@@ -121,6 +123,37 @@ function renderNotFoundPage(branding) {
     });
 }
 
+function buildDynamicFactsFromListings(parkListings, section, city) {
+    const uniq = (arr) => Array.from(new Set(arr.filter(Boolean)));
+    const fmtArea = (v) => {
+        const s = String(v).trim();
+        if (/sq|ft|sf|acre|m2|m²/i.test(s)) return s;
+        const n = Number(s.replace(/,/g, ''));
+        return Number.isFinite(n) && n > 0 ? `${Math.round(n).toLocaleString('en-MY')} sqft` : `${s} sqft`;
+    };
+
+    const tenures = uniq(parkListings.map(p => isMeaningfulSpec(p.tenure) ? p.tenure : ''));
+    const types = uniq(parkListings.map(p => isMeaningfulSpec(p.type) ? p.type : ''));
+    const lands = uniq(parkListings.map(p => isMeaningfulSpec(p.landArea) ? fmtArea(p.landArea) : ''));
+    const builts = uniq(parkListings.map(p => isMeaningfulSpec(p.builtUp) ? fmtArea(p.builtUp) : ''));
+    const powers = uniq(parkListings.map(p => isMeaningfulSpec(p.power) ? (/amp/i.test(p.power) ? p.power : `${p.power} Amp`) : ''));
+    const ceilings = uniq(parkListings.map(p => isMeaningfulSpec(p.ceilingHeight) ? (/ft|m\b/i.test(p.ceilingHeight) ? p.ceilingHeight : `${p.ceilingHeight} ft`) : ''));
+    const floors = uniq(parkListings.map(p => isMeaningfulSpec(p.floorLoad) ? (/kn|ton/i.test(p.floorLoad) ? p.floorLoad : `${p.floorLoad} kN/m²`) : ''));
+
+    const facts = {
+        location: section && section.toLowerCase().includes(city.toLowerCase()) ? `${section}, Selangor` : `${section}, ${city}, Selangor`,
+        propertyType: types.length ? types.join(', ') : 'Industrial Factories & Warehouses',
+        availability: parkListings.length > 0 ? `${parkListings.length} Active Unit${parkListings.length > 1 ? 's' : ''}` : 'Off-Market Units Available Upon Request'
+    };
+    if (tenures.length) facts.tenure = tenures.join(' / ');
+    if (lands.length) facts.landArea = lands.slice(0, 3).join(', ');
+    if (builts.length) facts.builtUp = builts.slice(0, 3).join(', ');
+    if (powers.length) facts.powerSupply = powers.slice(0, 3).join(', ');
+    if (ceilings.length) facts.ceilingHeight = ceilings.slice(0, 3).join(', ');
+    if (floors.length) facts.floorLoading = floors.slice(0, 3).join(', ');
+    return facts;
+}
+
 async function handler(req, res) {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.statusCode = 405;
@@ -133,49 +166,34 @@ async function handler(req, res) {
     const catalog = await loadCatalogData();
     const { properties, parks, agents, branding } = catalog;
     const dateInfo = getCurrentMonthYear();
+    const activeAll = properties.filter(isActiveStatus);
+    const allDirectoryParks = discoverAllParkDirectoryEntries(parks, activeAll);
+    const footerParks = getFooterFeaturedParks(parks, activeAll, FOOTER_FEATURED_PARKS);
 
-    // 1. Match curated park profile first (handles canonical slugs + aliases like /parks/iparc-2)
-    let profile = findCuratedParkBySlug(reqSlug);
-    let dbPark = null;
-
-    if (profile) {
-        if (reqSlug && reqSlug !== profile.slug) {
+    // 1. Match curated park profile / alias first, then any Supabase `parks` row or active-property park
+    let matchedEntry = null;
+    const curatedHit = findCuratedParkBySlug(reqSlug);
+    if (curatedHit) {
+        if (reqSlug && reqSlug !== curatedHit.slug) {
             res.statusCode = 301;
-            res.setHeader('Location', `${SITE_ORIGIN}/parks/${profile.slug}`);
+            res.setHeader('Location', `${SITE_ORIGIN}/parks/${curatedHit.slug}`);
             res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
             res.end();
             return;
         }
-        dbPark = parks.find(pk => pk && !pk.hidden && parksMatchLoose(pk.name, profile.name)) || null;
+        matchedEntry = allDirectoryParks.find(e => e.slug === curatedHit.slug) || null;
     } else if (reqSlug) {
-        dbPark = parks.find(pk => {
-            if (!pk || pk.hidden) return false;
-            const cSlug = getCanonicalParkSlug(pk.name, pk.city);
-            const rawSlug = slugify(pk.name);
-            return cSlug === reqSlug || rawSlug === reqSlug;
-        }) || null;
-
-        if (dbPark) {
-            const curatedByName = findCuratedParkByName(dbPark.name, dbPark.city);
-            if (curatedByName) {
-                res.statusCode = 301;
-                res.setHeader('Location', `${SITE_ORIGIN}/parks/${curatedByName.slug}`);
-                res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
-                res.end();
-                return;
-            }
-            const canonicalDyn = getCanonicalParkSlug(dbPark.name, dbPark.city);
-            if (canonicalDyn && canonicalDyn !== reqSlug) {
-                res.statusCode = 301;
-                res.setHeader('Location', `${SITE_ORIGIN}/parks/${canonicalDyn}`);
-                res.setHeader('Cache-Control', 'public, s-maxage=3600');
-                res.end();
-                return;
-            }
+        matchedEntry = allDirectoryParks.find(e => e.slug === reqSlug || e.rawSlug === reqSlug) || null;
+        if (matchedEntry && matchedEntry.slug !== reqSlug) {
+            res.statusCode = 301;
+            res.setHeader('Location', `${SITE_ORIGIN}/parks/${matchedEntry.slug}`);
+            res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+            res.end();
+            return;
         }
     }
 
-    if (!profile && !dbPark) {
+    if (!matchedEntry) {
         res.statusCode = 404;
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'public, s-maxage=120');
@@ -183,17 +201,17 @@ async function handler(req, res) {
         return;
     }
 
-    const parkName = profile ? profile.name : dbPark.name;
-    const displayName = profile ? profile.displayName : `${dbPark.name}${dbPark.city ? ` @ ${dbPark.city}` : ''}`;
-    const city = profile ? profile.city : (dbPark.city || 'Selangor');
-    const citySlug = profile ? profile.citySlug : (slugify(city) || 'shah-alam');
-    const section = (profile && profile.section) || (dbPark && dbPark.section) || city;
-    const canonicalSlug = profile ? profile.slug : getCanonicalParkSlug(dbPark.name, dbPark.city);
+    const profile = matchedEntry.profile;
+    const dbPark = matchedEntry.dbPark;
+    const parkName = matchedEntry.name;
+    const displayName = matchedEntry.displayName;
+    const city = matchedEntry.city;
+    const citySlug = matchedEntry.citySlug;
+    const section = matchedEntry.section;
+    const canonicalSlug = matchedEntry.slug;
     const canonicalUrl = `${SITE_ORIGIN}/parks/${canonicalSlug}`;
 
-    const activeAll = properties.filter(isActiveStatus);
-    const parkListings = activeAll
-        .filter(p => propertyBelongsToPark(p, parkName, profile))
+    const parkListings = [...matchedEntry.activeListings]
         .sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
 
     const sameCityAlternatives = parkListings.length === 0
@@ -203,7 +221,7 @@ async function handler(req, res) {
         : [];
 
     const priceSummary = summarizePriceRange(parkListings);
-    const specialist = resolveAgentForPark(parkName, dbPark, agents);
+    const specialist = resolveAgentForPark(parkName, dbPark, agents, branding && branding.whatsapp);
     const waMessage = `Hi ${specialist.name}, I'm interested in industrial factories/warehouses at ${displayName}. Please share available active & off-market units.`;
     const waUrl = buildWhatsAppUrl(specialist, waMessage);
 
@@ -213,7 +231,7 @@ async function handler(req, res) {
             if (!parkPhotos.includes(img)) parkPhotos.push(img);
         }
     }
-    const heroBgImage = normalizeImageUrl((profile && profile.heroImage) || '/assets/images/drone_shahalam.jpg');
+    const heroBgImage = normalizeImageUrl((profile && profile.heroImage) || getHeroImageForCity(city));
     const ogLeadImage = parkPhotos[0] || heroBgImage;
 
     const priceSnippet = priceSummary.summaryText
@@ -226,18 +244,14 @@ async function handler(req, res) {
 
     const metaDesc = profile
         ? profile.metaDescTemplate.replace('{PRICE_SNIPPET}', priceSnippet).slice(0, 220)
-        : `Verified factories and warehouses for sale & rent in ${displayName}${section ? ` (${section})` : ''}, ${city}, Selangor. ${priceSnippet}`.slice(0, 220);
+        : `Verified factories and warehouses for sale & rent in ${displayName}${section && section !== city ? ` (${section})` : ''}, ${city}, Selangor. ${priceSnippet}`.slice(0, 220);
 
-    const isRichEnoughToIndex = Boolean(profile || parkListings.length > 0 || (dbPark && dbPark.remarks && dbPark.remarks.length >= 60));
+    const isRichEnoughToIndex = matchedEntry.hasRichData;
     const robots = isRichEnoughToIndex
         ? 'index, follow, max-image-preview:large, max-snippet:-1'
         : 'noindex, follow';
 
-    const facts = profile ? profile.facts : {
-        location: `${section}, ${city}, Selangor`,
-        propertyType: 'Industrial Factories & Warehouses',
-        availability: parkListings.length > 0 ? `${parkListings.length} Active Unit(s)` : 'Off-Market Units Available Upon Request'
-    };
+    const facts = profile ? profile.facts : buildDynamicFactsFromListings(parkListings, section, city);
 
     const factLabels = {
         developer: 'Developer',
@@ -273,10 +287,15 @@ async function handler(req, res) {
             }
         ];
 
-    const relatedParks = PARK_PROFILES
-        .filter(p => p.slug !== canonicalSlug)
-        .sort((a, b) => (a.citySlug === citySlug ? -1 : 1) - (b.citySlug === citySlug ? -1 : 1))
-        .slice(0, 10);
+    const relatedParks = allDirectoryParks
+        .filter(p => p.slug !== canonicalSlug && (p.curated || p.activeCount > 0))
+        .sort((a, b) => {
+            const aSame = a.citySlug === citySlug ? 0 : 1;
+            const bSame = b.citySlug === citySlug ? 0 : 1;
+            if (aSame !== bSame) return aSame - bSame;
+            return (b.activeCount > 0 ? 1 : 0) - (a.activeCount > 0 ? 1 : 0);
+        })
+        .slice(0, 12);
 
     // 4-column logistics highlight cards matching location.html's .logistics-grid
     const logisticsCards = [
@@ -421,6 +440,16 @@ async function handler(req, res) {
         </section>`
         : '';
 
+    const heroPowerKpi = facts.powerSupply
+        ? String(facts.powerSupply).replace(/,\s*3-?phase.*$/i, '').replace(/\s*\(.*?\)\s*/g, '').trim()
+        : section;
+    const heroEyebrowLocation = section && section.toLowerCase().includes(city.toLowerCase())
+        ? section
+        : `${city} • ${section}`;
+    const subLocationText = section && section.toLowerCase().includes(city.toLowerCase())
+        ? section
+        : `${section}, ${city}`;
+
     const bodyHtml = `
     <!-- Architectural Hero (Standardized with location.html) -->
     <section class="location-hero" style="background-image:url('${escapeHtml(parkPhotos[0] || heroBgImage)}')">
@@ -438,7 +467,7 @@ async function handler(req, res) {
                 <div class="loc-hero-copy">
                     <div class="location-badge-pill">
                         <i class="fa-solid fa-earth-americas" aria-hidden="true"></i>
-                        <span>${escapeHtml(`${city} • ${section} • Updated ${dateInfo.en}`)}</span>
+                        <span>${escapeHtml(`${heroEyebrowLocation} • Updated ${dateInfo.en}`)}</span>
                     </div>
                     <h1 class="location-hero-title">${escapeHtml(displayName)} — Factory &amp; Warehouse For Sale &amp; Rent</h1>
                     <p class="location-hero-tagline">${escapeHtml((profile && profile.tagline) || `Verified factories and corporate warehouses in ${displayName}, ${city}, Selangor.`)}</p>
@@ -480,7 +509,7 @@ async function handler(req, res) {
                 <div class="location-stat-card">
                     <span class="loc-stat-icon" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>
                     <div class="loc-stat-meta">
-                        <div class="location-stat-val">${escapeHtml(facts.powerSupply ? facts.powerSupply.split(',')[0] : section)}</div>
+                        <div class="location-stat-val">${escapeHtml(heroPowerKpi)}</div>
                         <div class="location-stat-label">${facts.powerSupply ? 'Power Supply' : 'Industrial Zone'}</div>
                     </div>
                 </div>
@@ -493,7 +522,7 @@ async function handler(req, res) {
         <div class="container">
             <div class="loc-section-header">
                 <h2 class="location-section-title">Verified Industrial Units at ${escapeHtml(displayName)}</h2>
-                <p class="location-section-sub">Owner-verified factories and corporate warehouses available for sale and rent in ${escapeHtml(section)}, ${escapeHtml(city)}.</p>
+                <p class="location-section-sub">Owner-verified factories and corporate warehouses available for sale and rent in ${escapeHtml(subLocationText)}.</p>
                 <div class="loc-header-actions">
                     <span class="loc-count-pill">
                         <i class="fa-solid fa-building" aria-hidden="true"></i>
@@ -641,6 +670,7 @@ async function handler(req, res) {
         jsonLdGraph,
         branding,
         activeCitySlug: citySlug,
+        featuredParks: footerParks,
         bodyHtml,
         whatsappUrl: waUrl
     });

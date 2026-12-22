@@ -20,10 +20,8 @@ const {
 } = require('./_supabase');
 
 const {
-    PARK_PROFILES,
-    findCuratedParkByName,
-    getCanonicalParkSlug,
-    propertyBelongsToPark
+    discoverAllParkDirectoryEntries,
+    getHeroImageForCity
 } = require('./_park-profiles');
 
 const DEFAULT_INSIGHT_SLUGS = [
@@ -125,58 +123,37 @@ async function handler(req, res) {
         });
     }
 
-    // 3. Curated Flagship Industrial Park SEO Hubs (Priority 0.95)
-    for (const profile of PARK_PROFILES) {
-        const parkProps = activeProperties.filter(p => propertyBelongsToPark(p, profile.name, profile));
+    // 3 & 4. All Indexable Industrial Park SEO Hubs (Curated + Supabase `parks` + Auto-discovered from Active `properties`)
+    const directoryParks = discoverAllParkDirectoryEntries(catalog.parks || [], activeProperties);
+    for (const entry of directoryParks) {
+        if (!entry.hasRichData) continue;
+
         const imgEntries = [];
-        for (const pp of parkProps) {
+        for (const pp of entry.activeListings) {
             for (const imgUrl of (pp.images || [])) {
                 if (imgEntries.length >= 4) break;
                 if (!imgEntries.some(x => x.loc === imgUrl)) {
-                    imgEntries.push({ loc: imgUrl, title: `${profile.displayName} — ${pp.title}` });
+                    imgEntries.push({ loc: imgUrl, title: `${entry.displayName} — ${pp.title}` });
                 }
             }
         }
-        if (imgEntries.length === 0 && profile.heroImage) {
-            imgEntries.push({ loc: normalizeImageUrl(profile.heroImage), title: profile.displayName });
+        if (imgEntries.length === 0) {
+            const fallbackHero = (entry.profile && entry.profile.heroImage) || getHeroImageForCity(entry.city);
+            imgEntries.push({ loc: normalizeImageUrl(fallbackHero), title: entry.displayName });
         }
 
-        const latestPropDate = parkProps
+        const latestPropDate = entry.activeListings
             .map(p => toIsoDate(p.updatedAt || p.createdAt, ''))
             .filter(Boolean)
             .sort()
             .pop();
 
         addUrl({
-            loc: `${SITE_ORIGIN}/parks/${profile.slug}`,
-            lastmod: latestPropDate || today,
-            changefreq: 'daily',
-            priority: profile.slug === 'i-parc-2-shah-alam' ? '0.95' : '0.92',
+            loc: `${SITE_ORIGIN}/parks/${entry.slug}`,
+            lastmod: latestPropDate || toIsoDate(entry.dbPark && entry.dbPark.updatedAt, today),
+            changefreq: entry.curated || entry.activeCount > 0 ? 'daily' : 'weekly',
+            priority: entry.slug === 'i-parc-2-shah-alam' ? '0.95' : (entry.curated ? '0.92' : '0.88'),
             images: imgEntries
-        });
-    }
-
-    // 4. Additional Dynamic Parks from Supabase (ONLY if they have active units or rich remarks — prevents thin pages)
-    for (const pk of (catalog.parks || [])) {
-        if (!pk || pk.hidden || !pk.name) continue;
-        if (findCuratedParkByName(pk.name, pk.city)) continue;
-        const dynSlug = getCanonicalParkSlug(pk.name, pk.city);
-        if (!dynSlug) continue;
-
-        const matchingProps = activeProperties.filter(p => propertyBelongsToPark(p, pk.name, null));
-        const hasRichRemarks = Boolean(pk.remarks && pk.remarks.length >= 60);
-        if (matchingProps.length === 0 && !hasRichRemarks) continue;
-
-        const imgs = matchingProps
-            .slice(0, 3)
-            .map(p => ({ loc: p.primaryImage, title: `${pk.name} — ${p.title}` }));
-
-        addUrl({
-            loc: `${SITE_ORIGIN}/parks/${dynSlug}`,
-            lastmod: toIsoDate(pk.updatedAt, today),
-            changefreq: 'weekly',
-            priority: '0.85',
-            images: imgs
         });
     }
 

@@ -15,6 +15,7 @@ const {
     isRentListing,
     formatDisplayPrice,
     buildPropertySlug,
+    isMeaningfulSpec,
     buildWhatsAppUrl
 } = require('./_supabase');
 
@@ -905,15 +906,21 @@ function renderStandardPropertyCardHtml(prop, fallbackParkName, specialist) {
         ? `<div class="property-top-right-badges"><span class="property-featured-badge" aria-label="Featured Listing"><i class="fa-solid fa-star" aria-hidden="true"></i><span>Featured</span></span></div>`
         : '';
 
+    const fmtArea = (v) => {
+        const s = String(v).trim();
+        if (/sq|ft|sf|acre|m2|m²/i.test(s)) return s;
+        const n = Number(s.replace(/,/g, ''));
+        return Number.isFinite(n) && n > 0 ? `${Math.round(n).toLocaleString('en-MY')} sqft` : `${s} sqft`;
+    };
     const metaSpecs = [];
-    if (prop.landArea && prop.landArea !== 'N/A') metaSpecs.push({ icon: 'fa-vector-square', label: 'Land', value: prop.landArea });
-    if (prop.builtUp && prop.builtUp !== 'N/A') metaSpecs.push({ icon: 'fa-building', label: 'Build-Up', value: prop.builtUp });
-    if (prop.power && prop.power !== 'N/A') metaSpecs.push({ icon: 'fa-bolt', label: 'Power', value: /amp/i.test(prop.power) ? prop.power : `${prop.power} Amp` });
-    if (prop.ceilingHeight && prop.ceilingHeight !== 'N/A') metaSpecs.push({ icon: 'fa-arrows-up-to-line', label: 'Ceiling', value: /ft|m\b/i.test(prop.ceilingHeight) ? prop.ceilingHeight : `${prop.ceilingHeight} ft` });
-    if (prop.floorLoad && prop.floorLoad !== 'N/A') metaSpecs.push({ icon: 'fa-weight-hanging', label: 'Floor Load', value: /kn|ton/i.test(prop.floorLoad) ? prop.floorLoad : `${prop.floorLoad} kN/m²` });
-    if (prop.lift && prop.lift !== '0') metaSpecs.push({ icon: 'fa-elevator', label: 'Lift', value: prop.lift });
+    if (isMeaningfulSpec(prop.landArea)) metaSpecs.push({ icon: 'fa-vector-square', label: 'Land', value: fmtArea(prop.landArea) });
+    if (isMeaningfulSpec(prop.builtUp)) metaSpecs.push({ icon: 'fa-building', label: 'Build-Up', value: fmtArea(prop.builtUp) });
+    if (isMeaningfulSpec(prop.power)) metaSpecs.push({ icon: 'fa-bolt', label: 'Power', value: /amp/i.test(prop.power) ? prop.power : `${prop.power} Amp` });
+    if (isMeaningfulSpec(prop.ceilingHeight)) metaSpecs.push({ icon: 'fa-arrows-up-to-line', label: 'Ceiling', value: /ft|m\b/i.test(prop.ceilingHeight) ? prop.ceilingHeight : `${prop.ceilingHeight} ft` });
+    if (isMeaningfulSpec(prop.floorLoad)) metaSpecs.push({ icon: 'fa-weight-hanging', label: 'Floor Load', value: /kn|ton/i.test(prop.floorLoad) ? prop.floorLoad : `${prop.floorLoad} kN/m²` });
+    if (isMeaningfulSpec(prop.lift)) metaSpecs.push({ icon: 'fa-elevator', label: 'Lift', value: prop.lift });
 
-    const compactPrimarySpec = (prop.builtUp && prop.builtUp !== 'N/A') ? prop.builtUp : (prop.landArea || 'Specs');
+    const compactPrimarySpec = isMeaningfulSpec(prop.builtUp) ? fmtArea(prop.builtUp) : (isMeaningfulSpec(prop.landArea) ? fmtArea(prop.landArea) : 'Specs');
     const waUrl = buildWhatsAppUrl(
         specialist,
         `Hi${specialist && specialist.name ? ` ${specialist.name}` : ''}, I'm interested in "${prop.title}" (${priceLabel}) in ${prop.park || prop.location}. Link: ${SITE_ORIGIN}${propUrl}`
@@ -999,9 +1006,13 @@ function renderSsrPage(opts) {
         jsonLdGraph = [],
         branding = {},
         activeCitySlug = '',
+        featuredParks = null,
         bodyHtml,
         whatsappUrl = 'https://wa.me/60163117162'
     } = opts;
+    const footerParksToRender = Array.isArray(featuredParks) && featuredParks.length > 0
+        ? featuredParks
+        : FOOTER_FEATURED_PARKS;
 
     const cleanOgImage = ogImage || `${SITE_ORIGIN}/assets/images/hero.jpg`;
     const companyName = branding.companyName || 'MyFactorySpace';
@@ -1229,7 +1240,7 @@ ${buildStandardEditorialCss()}</style>
             <div class="footer-parks-bar" aria-label="Popular Industrial Parks">
                 <h4>Featured Klang Valley Industrial Parks</h4>
                 <div class="footer-parks-list">
-                    ${FOOTER_FEATURED_PARKS.map(p => `<a href="${escapeHtml(p.href)}">${escapeHtml(p.label)}</a>`).join('')}
+                    ${footerParksToRender.map(p => `<a href="${escapeHtml(p.href)}">${escapeHtml(p.label)}</a>`).join('')}
                 </div>
             </div>
 

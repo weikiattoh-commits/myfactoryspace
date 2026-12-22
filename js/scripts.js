@@ -4757,8 +4757,84 @@ Could you please share more information and arrange a viewing appointment? Thank
         });
     };
 
+    function syncDynamicFooterParkLinks(propsList) {
+        try {
+            const container = document.querySelector('.footer-parks-list');
+            if (!container || !Array.isArray(propsList) || propsList.length === 0) return;
+
+            const slugifyPart = (text) => String(text || '')
+                .toLowerCase()
+                .normalize('NFKD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/&/g, ' and ')
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '')
+                .replace(/-{2,}/g, '-');
+
+            const normKey = (text) => String(text || '')
+                .toLowerCase()
+                .replace(/indisutrial/g, 'industrial')
+                .replace(/[^a-z0-9]+/g, '');
+
+            // Remove previously appended dynamic links before recalculating from latest live list
+            container.querySelectorAll('a[data-dynamic-park-link="true"]').forEach(el => el.remove());
+
+            const existingAnchors = Array.from(container.querySelectorAll('a'));
+            const existingKeys = new Set();
+            const existingHrefs = new Set();
+            existingAnchors.forEach(a => {
+                const href = (a.getAttribute('href') || '').trim().toLowerCase();
+                if (href) existingHrefs.add(href);
+                const labelKey = normKey(a.textContent || '');
+                if (labelKey) existingKeys.add(labelKey);
+                const slugPart = href.replace(/^\/parks\//, '');
+                if (slugPart) existingKeys.add(normKey(slugPart));
+            });
+
+            const addedSlugs = new Set();
+            propsList.forEach(p => {
+                if (!p || !p.park) return;
+                const st = String(p.status || 'Active').trim().toLowerCase();
+                if (st && st !== 'active' && st !== 'available' && st !== 'for sale' && st !== 'for rent') return;
+
+                const rawPark = String(p.park).trim();
+                const city = String(p.location || 'Selangor').trim();
+                if (rawPark.length < 2) return;
+
+                const pKey = normKey(rawPark);
+                // Skip if already represented by any existing static flagship link
+                for (const ek of existingKeys) {
+                    if (ek === pKey || (pKey.length >= 5 && ek.includes(pKey)) || (ek.length >= 5 && pKey.includes(ek))) {
+                        // Guard numbered parks like iparc1 vs iparc2
+                        const n1 = (pKey.match(/\d+/g) || []).join(',');
+                        const n2 = (ek.match(/\d+/g) || []).join(',');
+                        if (!n1 || !n2 || n1 === n2) return;
+                    }
+                }
+
+                const base = slugifyPart(rawPark);
+                const cSlug = slugifyPart(city);
+                const slug = (cSlug && !base.includes(cSlug)) ? `${base}-${cSlug}` : base;
+                if (!slug || addedSlugs.has(slug)) return;
+                const href = `/parks/${slug}`;
+                if (existingHrefs.has(href.toLowerCase())) return;
+
+                addedSlugs.add(slug);
+                const label = (city && !rawPark.toLowerCase().includes(city.toLowerCase()))
+                    ? `${rawPark} @ ${city}`
+                    : rawPark;
+                const a = document.createElement('a');
+                a.href = href;
+                a.textContent = label;
+                a.setAttribute('data-dynamic-park-link', 'true');
+                container.appendChild(a);
+            });
+        } catch (_) {}
+    }
+
     function renderProperties(renderOpts = {}) {
         updateCityBadges();
+        syncDynamicFooterParkLinks(properties);
         const storedAgentsList = (Array.isArray(window.__liveAgents) && window.__liveAgents.length > 0)
             ? window.__liveAgents
             : safeJsonParse('industria_agents', []);

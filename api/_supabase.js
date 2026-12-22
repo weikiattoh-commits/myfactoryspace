@@ -181,26 +181,40 @@ function normalizeImageUrl(rawUrl, fallback = `${SITE_ORIGIN}/assets/images/hero
 
 function extractCleanImages(rawProp) {
     const specs = rawProp && rawProp.specs && typeof rawProp.specs === 'object' ? rawProp.specs : {};
-    const candidates = [];
-    if (Array.isArray(rawProp && rawProp.images)) candidates.push(...rawProp.images);
-    if (Array.isArray(specs.images)) candidates.push(...specs.images);
-    if (Array.isArray(specs.rawImages)) candidates.push(...specs.rawImages);
-    if (typeof (rawProp && rawProp.image) === 'string') candidates.push(rawProp.image);
-    if (typeof specs.image === 'string') candidates.push(specs.image);
 
-    const seen = new Set();
-    const out = [];
-    for (const item of candidates) {
-        if (typeof item !== 'string') continue;
-        const trimmed = item.trim();
-        if (!trimmed || trimmed.startsWith('data:')) continue;
-        const full = normalizeImageUrl(trimmed, '');
-        if (full && !seen.has(full)) {
-            seen.add(full);
-            out.push(full);
+    const cleanList = (list) => {
+        if (!Array.isArray(list)) return [];
+        const seen = new Set();
+        const out = [];
+        for (const item of list) {
+            if (typeof item !== 'string') continue;
+            const trimmed = item.trim();
+            if (!trimmed || trimmed.startsWith('data:')) continue;
+            const full = normalizeImageUrl(trimmed, '');
+            if (full && !seen.has(full)) {
+                seen.add(full);
+                out.push(full);
+            }
         }
-    }
-    return out;
+        return out;
+    };
+
+    // Strict priority matching js/scripts.js:
+    // 1. Public watermarked rawProp.images  2. Public watermarked specs.images
+    // 3. Single image fallback              4. Private unwatermarked specs.rawImages ONLY if no watermarked images exist
+    const topImages = cleanList(rawProp && rawProp.images);
+    if (topImages.length > 0) return topImages;
+
+    const specImages = cleanList(specs.images);
+    if (specImages.length > 0) return specImages;
+
+    const singleCandidates = [];
+    if (typeof (rawProp && rawProp.image) === 'string') singleCandidates.push(rawProp.image);
+    if (typeof specs.image === 'string') singleCandidates.push(specs.image);
+    const singleClean = cleanList(singleCandidates);
+    if (singleClean.length > 0) return singleClean;
+
+    return cleanList(specs.rawImages);
 }
 
 function normalizeProperty(row) {
@@ -363,7 +377,7 @@ function parksMatchLoose(a, b) {
     return false;
 }
 
-function resolveAgentForPark(parkName, parkRecord, agents) {
+function resolveAgentForPark(parkName, parkRecord, agents, fallbackPhone) {
     if (!Array.isArray(agents) || agents.length === 0) return DEFAULT_AGENT;
 
     if (parkRecord && parkRecord.agentId) {
@@ -387,12 +401,20 @@ function resolveAgentForPark(parkName, parkRecord, agents) {
         if (byTerritory) return byTerritory;
     }
 
-    return agents[0] || DEFAULT_AGENT;
+    // If no territory specialist is explicitly assigned to this park, prefer primary/default lead agent
+    // (matching DEFAULT_AGENT / Wei Kiat or site WhatsApp) rather than arbitrarily picking agents[0].
+    const cleanFallbackWa = String(fallbackPhone || DEFAULT_AGENT.whatsapp).replace(/\D/g, '');
+    const primaryMatch = agents.find(a => {
+        const wa = String(a.whatsapp || a.phone || '').replace(/\D/g, '');
+        return (cleanFallbackWa && wa && wa.endsWith(cleanFallbackWa.slice(-9))) ||
+            String(a.name || '').toLowerCase().includes('wei kiat');
+    });
+    return primaryMatch || DEFAULT_AGENT;
 }
 
 function resolveAgentForProperty(prop, agents, parks) {
     if (!Array.isArray(agents) || agents.length === 0) return DEFAULT_AGENT;
-    if (!prop) return agents[0] || DEFAULT_AGENT;
+    if (!prop) return resolveAgentForPark('', null, agents);
 
     if (prop.assignedAgentId) {
         const explicit = agents.find(a => String(a.id) === String(prop.assignedAgentId));
@@ -403,14 +425,23 @@ function resolveAgentForProperty(prop, agents, parks) {
         const parkRec = Array.isArray(parks)
             ? parks.find(pk => pk && parksMatchLoose(prop.park, pk.name))
             : null;
-        const byPark = resolveAgentForPark(prop.park, parkRec, agents);
-        if (byPark && byPark !== agents[0]) return byPark;
-        // Double-check if agents[0] explicitly owns this park
-        const firstOwns = Array.isArray(agents[0].parks) && agents[0].parks.some(p => {
-            const pName = typeof p === 'string' ? p : (p && p.name ? p.name : '');
-            return pName && parksMatchLoose(prop.park, pName);
-        });
-        if (firstOwns || (parkRec && (parkRec.agentId || parkRec.agentName))) return byPark;
+        if (parkRec && parkRec.agentId) {
+            const byParkId = agents.find(a => String(a.id) === String(parkRec.agentId));
+            if (byParkId) return byParkId;
+        }
+        if (parkRec && parkRec.agentName) {
+            const target = String(parkRec.agentName).trim().toLowerCase();
+            const byParkName = agents.find(a => String(a.name || '').trim().toLowerCase() === target);
+            if (byParkName) return byParkName;
+        }
+        const byParkTerritory = agents.find(a =>
+            Array.isArray(a.parks) &&
+            a.parks.some(p => {
+                const pName = typeof p === 'string' ? p : (p && p.name ? p.name : '');
+                return pName && parksMatchLoose(prop.park, pName);
+            })
+        );
+        if (byParkTerritory) return byParkTerritory;
     }
 
     if (prop.title) {
@@ -429,7 +460,7 @@ function resolveAgentForProperty(prop, agents, parks) {
         if (byCreator) return byCreator;
     }
 
-    return agents[0] || DEFAULT_AGENT;
+    return resolveAgentForPark('', null, agents);
 }
 
 async function loadCatalogData() {
@@ -511,6 +542,16 @@ function getCurrentMonthYear() {
     };
 }
 
+function isMeaningfulSpec(val) {
+    if (val === null || val === undefined) return false;
+    const s = String(val).trim();
+    if (!s) return false;
+    if (/^(?:n\/a|na|none|null|undefined|-|—|0(?:\.0+)?(?:\s*(?:ft|feet|m|sqft|sq\s*ft|sf|amp|amps|a|kn\/m2|kn\/m²|ton|tons|bay|bays|lift|lifts))?)$/i.test(s)) {
+        return false;
+    }
+    return true;
+}
+
 function buildWhatsAppUrl(agent, message) {
     const wa = (agent && agent.whatsapp) ? String(agent.whatsapp).replace(/\D/g, '') : DEFAULT_AGENT.whatsapp;
     const clean = wa.startsWith('0') ? `6${wa}` : (wa || DEFAULT_AGENT.whatsapp);
@@ -539,5 +580,6 @@ module.exports = {
     resolveAgentForPark,
     resolveAgentForProperty,
     getCurrentMonthYear,
+    isMeaningfulSpec,
     buildWhatsAppUrl
 };
