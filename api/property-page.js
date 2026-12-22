@@ -5,9 +5,9 @@
  *
  * Route: /property/:slug -> rewritten to /api/property-page?slug=:slug
  *
- * Renders complete, crawlable HTML + full specs + photo gallery + Open Graph image cards
- * for WhatsApp/Facebook previews + RealEstateListing/Offer/BreadcrumbList JSON-LD.
- * Keeps /properties.html?id=<id> 100% functional for interactive brochure & map workflows.
+ * Standardized with www.myfactoryspace.com UI/UX while delivering full crawlable SSR HTML,
+ * rich WhatsApp/Facebook OG image cards, RealEstateListing/Offer JSON-LD, and seamless
+ * 1-click access to the interactive brochure & map on /properties.html?id=<id>.
  */
 
 const {
@@ -32,7 +32,10 @@ const {
     propertyBelongsToPark
 } = require('./_park-profiles');
 
-const { renderSsrPage } = require('./_ssr-layout');
+const {
+    renderStandardPropertyCardHtml,
+    renderSsrPage
+} = require('./_ssr-layout');
 
 function extractRawSlug(req) {
     const querySlug = req.query && req.query.slug ? String(req.query.slug).trim() : '';
@@ -51,17 +54,13 @@ function findPropertyBySlug(properties, rawSlug) {
     if (!rawSlug || !Array.isArray(properties) || properties.length === 0) return null;
     const lower = rawSlug.toLowerCase();
 
-    // 1. Exact canonical slug match
     for (const p of properties) {
         if (buildPropertySlug(p).toLowerCase() === lower) return p;
     }
-
-    // 2. Exact ID match (e.g. /property/101)
     for (const p of properties) {
         if (p.id && String(p.id).toLowerCase() === lower) return p;
     }
 
-    // 3. Suffix ID match (longest ID first to avoid partial suffix collision)
     const sortedByIdLen = [...properties]
         .filter(p => p && p.id)
         .sort((a, b) => String(b.id).length - String(a.id).length);
@@ -70,7 +69,6 @@ function findPropertyBySlug(properties, rawSlug) {
         const idLower = String(p.id).toLowerCase();
         if (lower.endsWith(`-${idLower}`)) return p;
     }
-
     return null;
 }
 
@@ -98,25 +96,36 @@ function computePsfLabel(prop) {
 function renderNotFoundPage(branding) {
     return renderSsrPage({
         title: 'Property Listing Not Found | MyFactorySpace',
-        description: 'This industrial property listing may have been sold, rented, or updated. Browse our active factories and warehouses across Shah Alam, Subang Jaya, Petaling Jaya, and Klang.',
+        description: 'This industrial property listing may have been sold, rented, or updated. Browse active factories and warehouses across Shah Alam, Subang Jaya, Petaling Jaya, and Klang.',
         canonicalUrl: `${SITE_ORIGIN}/properties.html`,
         robots: 'noindex, follow',
         branding,
         bodyHtml: `
-        <section class="hero">
-            <div class="wrap">
-                <h1>Listing No Longer Available</h1>
-                <p class="hero-sub">This industrial property may have been sold, leased, or updated. Explore active factories and warehouses across the Klang Valley below.</p>
-                <div class="hero-actions">
-                    <a href="/properties.html" class="btn btn-primary">Browse Active Listings</a>
-                    <a href="/parks/i-parc-2-shah-alam" class="btn btn-outline">Explore i-Parc 2 @ Shah Alam</a>
+        <section class="location-hero" style="background-image:url('/assets/images/drone_shahalam.jpg')">
+            <div class="location-hero-overlay"></div>
+            <div class="container location-hero-content">
+                <div class="loc-hero-top">
+                    <div class="loc-hero-copy">
+                        <div class="location-badge-pill"><i class="fa-solid fa-warehouse" aria-hidden="true"></i> <span>Listing Update</span></div>
+                        <h1 class="location-hero-title">Listing No Longer Available</h1>
+                        <p class="location-hero-tagline">This industrial property may have been sold, leased, or updated. Browse our latest verified factories and warehouses below.</p>
+                    </div>
+                    <div class="loc-hero-actions">
+                        <a href="/properties.html" class="loc-hero-btn-primary"><span>Browse Active Listings</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+                        <a href="/parks/i-parc-2-shah-alam" class="loc-hero-btn-ghost"><span>Explore i-Parc 2</span></a>
+                    </div>
                 </div>
             </div>
         </section>
-        <section class="section">
-            <div class="wrap">
-                <div class="cluster-links">
-                    ${PARK_PROFILES.slice(0, 10).map(p => `<a href="/parks/${escapeHtml(p.slug)}" class="cluster-link">${escapeHtml(p.displayName)}</a>`).join('')}
+        <section class="loc-band">
+            <div class="container">
+                <div class="loc-parks-dock" style="margin-top:0">
+                    <div class="loc-parks-dock-head">
+                        <h2 class="loc-parks-dock-title"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> <span>Explore Klang Valley Industrial Parks</span></h2>
+                    </div>
+                    <div class="parks-chip-grid">
+                        ${PARK_PROFILES.slice(0, 10).map(p => `<a href="/parks/${escapeHtml(p.slug)}" class="park-chip"><i class="fa-solid fa-map-pin" aria-hidden="true"></i><span>${escapeHtml(p.displayName)}</span></a>`).join('')}
+                    </div>
                 </div>
             </div>
         </section>`
@@ -148,7 +157,6 @@ async function handler(req, res) {
     const canonicalSlug = buildPropertySlug(prop);
     const canonicalUrl = `${SITE_ORIGIN}/property/${encodeURIComponent(canonicalSlug)}`;
 
-    // 301 redirect outdated/shorter slugs to canonical property URL
     if (rawSlug && rawSlug !== canonicalSlug) {
         res.statusCode = 301;
         res.setHeader('Location', canonicalUrl);
@@ -201,10 +209,10 @@ async function handler(req, res) {
         : 'noindex, follow';
 
     const specRows = [
-        ['Asking Price', `${priceLabel}${psfLabel ? ` (${psfLabel})` : ''}`],
-        ['Transaction Type', transactionLabel],
-        ['Property Type', prop.type],
-        ['Industrial Park', parkName ? `<a href="${escapeHtml(parkUrl)}" style="color:var(--brand-dark);text-decoration:underline">${escapeHtml(parkName)}</a>` : ''],
+        ['Asking Price', `${escapeHtml(priceLabel)}${psfLabel ? ` (${escapeHtml(psfLabel)})` : ''}`],
+        ['Transaction Type', escapeHtml(transactionLabel)],
+        ['Property Type', escapeHtml(prop.type)],
+        ['Industrial Park', parkName ? `<a href="${escapeHtml(parkUrl)}" style="color:var(--primary-dark);text-decoration:underline">${escapeHtml(parkName)}</a>` : ''],
         ['City / Area', `${escapeHtml(city)}, Selangor`],
         ['Road / Address', prop.road ? escapeHtml(prop.road) : ''],
         ['Land Tenure', prop.tenure ? escapeHtml(prop.tenure) : ''],
@@ -223,7 +231,6 @@ async function handler(req, res) {
         ? prop.suitableFor.map(s => (typeof s === 'string' ? s : (s && s.label ? s.label : ''))).filter(Boolean)
         : (curatedPark && curatedPark.suitableFor ? curatedPark.suitableFor : []);
 
-    // Related active properties in same park first, then same city
     const activeOthers = properties.filter(p => p && p.id !== prop.id && isActiveStatus(p));
     const sameParkRelated = parkName
         ? activeOthers.filter(p => propertyBelongsToPark(p, parkName, curatedPark))
@@ -307,169 +314,181 @@ async function handler(req, res) {
     ];
 
     const bodyHtml = `
-    <section class="hero">
-        <div class="wrap">
-            <nav class="breadcrumb" aria-label="Breadcrumb">
+    <!-- Standardized Property Hero -->
+    <section class="location-hero" style="background-image:url('${escapeHtml(galleryImages[0])}')">
+        <div class="location-hero-overlay"></div>
+        <div class="container location-hero-content">
+            <nav class="loc-breadcrumb" aria-label="Breadcrumb">
                 <a href="/">Home</a>
-                <span aria-hidden="true">/</span>
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 <a href="/location.html?city=${encodeURIComponent(citySlug)}">${escapeHtml(city)}</a>
-                ${parkName && parkSlug ? `<span aria-hidden="true">/</span><a href="${escapeHtml(parkUrl)}">${escapeHtml(parkName)}</a>` : ''}
-                <span aria-hidden="true">/</span>
+                ${parkName && parkSlug ? `<i class="fa-solid fa-chevron-right" aria-hidden="true"></i><a href="${escapeHtml(parkUrl)}">${escapeHtml(parkName)}</a>` : ''}
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 <span aria-current="page">${escapeHtml(prop.title)}</span>
             </nav>
-            <div class="hero-grid">
+
+            <div class="prop-hero-layout">
                 <div>
-                    <div class="pill-row">
-                        <span class="pill pill-accent">${escapeHtml(transactionLabel.toUpperCase())}</span>
-                        ${prop.tenure ? `<span class="pill">${escapeHtml(prop.tenure)}</span>` : ''}
-                        <span class="pill">${escapeHtml(prop.type)}</span>
-                        ${!active ? `<span class="pill" style="background:#b91c1c">${escapeHtml(prop.status)}</span>` : ''}
+                    <div class="location-badge-pill">
+                        <i class="fa-solid fa-tag" aria-hidden="true"></i>
+                        <span>${escapeHtml([transactionLabel.toUpperCase(), prop.tenure, prop.type, !active ? prop.status : ''].filter(Boolean).join(' • '))}</span>
                     </div>
-                    <h1>${escapeHtml(prop.title)}</h1>
-                    <p class="hero-sub">${escapeHtml([prop.road, parkName, city, 'Selangor'].filter(Boolean).join(', '))}</p>
-                    <div style="font-family:'Outfit',sans-serif;font-size:clamp(1.6rem,3vw,2.2rem);font-weight:800;color:#86efac;margin-bottom:4px">${escapeHtml(priceLabel)}</div>
-                    ${psfLabel ? `<div style="font-size:.9rem;color:#cbd5e1;margin-bottom:16px">${escapeHtml(psfLabel)}</div>` : ''}
-                    <div class="hero-actions">
-                        <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-wa">WhatsApp ${escapeHtml(specialist.name)}</a>
-                        <a href="${escapeHtml(brochureUrl)}" class="btn btn-primary">Interactive Brochure &amp; Map</a>
-                        ${parkName && parkSlug ? `<a href="${escapeHtml(parkUrl)}" class="btn btn-outline">All ${escapeHtml(parkName)} Units</a>` : ''}
+                    <h1 class="location-hero-title">${escapeHtml(prop.title)}</h1>
+                    <p class="location-hero-tagline">
+                        <i class="fa-solid fa-location-dot" style="margin-right:6px;color:#fcd34d" aria-hidden="true"></i>
+                        ${escapeHtml([prop.road, parkName, city, 'Selangor'].filter(Boolean).join(', '))}
+                    </p>
+                    <div class="prop-hero-price">${escapeHtml(priceLabel)}</div>
+                    ${psfLabel ? `<div class="prop-hero-psf">${escapeHtml(psfLabel)}</div>` : '<div style="height:0.65rem"></div>'}
+                    <div class="loc-hero-actions">
+                        <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" class="loc-hero-btn-wa">
+                            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> <span>WhatsApp ${escapeHtml(specialist.name)}</span>
+                        </a>
+                        <a href="${escapeHtml(brochureUrl)}" class="loc-hero-btn-primary">
+                            <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> <span>HD Brochure &amp; Map</span>
+                        </a>
+                        ${parkName && parkSlug ? `<a href="${escapeHtml(parkUrl)}" class="loc-hero-btn-ghost"><i class="fa-solid fa-industry" aria-hidden="true"></i> <span>All ${escapeHtml(parkName)} Units</span></a>` : ''}
                     </div>
                 </div>
-                <div class="hero-media">
-                    <img src="${escapeHtml(galleryImages[0])}" alt="${escapeHtml(leadAlt)}" width="800" height="500" fetchpriority="high" decoding="async">
+                <div class="prop-hero-photo">
+                    <img src="${escapeHtml(galleryImages[0])}" alt="${escapeHtml(leadAlt)}" width="800" height="500" fetchpriority="high" decoding="async" onerror="this.onerror=null;this.src='/assets/images/hero.jpg';">
+                </div>
+            </div>
+
+            <div class="location-quick-stats">
+                <div class="location-stat-card">
+                    <span class="loc-stat-icon" aria-hidden="true"><i class="fa-solid fa-building"></i></span>
+                    <div class="loc-stat-meta">
+                        <div class="location-stat-val">${escapeHtml(prop.builtUp || 'Upon Request')}</div>
+                        <div class="location-stat-label">Built-Up Area</div>
+                    </div>
+                </div>
+                <div class="location-stat-card">
+                    <span class="loc-stat-icon" aria-hidden="true"><i class="fa-solid fa-vector-square"></i></span>
+                    <div class="loc-stat-meta">
+                        <div class="location-stat-val">${escapeHtml(prop.landArea || 'Upon Request')}</div>
+                        <div class="location-stat-label">Land Area</div>
+                    </div>
+                </div>
+                <div class="location-stat-card">
+                    <span class="loc-stat-icon" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>
+                    <div class="loc-stat-meta">
+                        <div class="location-stat-val">${escapeHtml(prop.power || '3-Phase Supply')}</div>
+                        <div class="location-stat-label">Power Supply</div>
+                    </div>
+                </div>
+                <div class="location-stat-card">
+                    <span class="loc-stat-icon" aria-hidden="true"><i class="fa-solid fa-file-contract"></i></span>
+                    <div class="loc-stat-meta">
+                        <div class="location-stat-val">${escapeHtml(prop.tenure || 'Industrial Title')}</div>
+                        <div class="location-stat-label">Land Tenure</div>
+                    </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <div class="wrap">
-        <div class="kpi-strip">
-            <div class="kpi-card">
-                <div class="kpi-label">Built-Up Area</div>
-                <div class="kpi-val">${escapeHtml(prop.builtUp || 'Upon Request')}</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-label">Land Area</div>
-                <div class="kpi-val">${escapeHtml(prop.landArea || 'Upon Request')}</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-label">Power Supply</div>
-                <div class="kpi-val">${escapeHtml(prop.power || '3-Phase Industrial')}</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-label">Tenure</div>
-                <div class="kpi-val">${escapeHtml(prop.tenure || 'Industrial Title')}</div>
-            </div>
-        </div>
-    </div>
-
     ${galleryImages.length > 1 ? `
-    <section class="section">
-        <div class="wrap">
-            <div class="section-head">
-                <div>
-                    <h2>Property Photos (${galleryImages.length})</h2>
-                    <p>Verified exterior, warehouse bay, and access road photography for ${escapeHtml(prop.title)}.</p>
-                </div>
+    <section class="loc-band">
+        <div class="container">
+            <div class="loc-section-header">
+                <h2 class="location-section-title">Verified Property Photos (${galleryImages.length})</h2>
+                <p class="location-section-sub">Actual exterior facade, internal warehouse floor, and loading bay views for ${escapeHtml(prop.title)}.</p>
             </div>
-            <div class="gallery-grid">
+            <div class="ssr-gallery-grid">
                 ${galleryImages.slice(0, 8).map((img, idx) => `
-                    <figure class="gallery-item" style="margin:0">
-                        <img src="${escapeHtml(img)}" alt="${escapeHtml(`${prop.title} — Photo ${idx + 1} (${parkName || city})`)}" width="420" height="315" loading="lazy" decoding="async">
-                    </figure>
-                `).join('')}
+                <figure class="ssr-gallery-card">
+                    <img src="${escapeHtml(img)}" alt="${escapeHtml(`${prop.title} — Photo ${idx + 1} (${parkName || city})`)}" width="420" height="315" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/images/hero.jpg';">
+                </figure>`).join('')}
             </div>
         </div>
     </section>` : ''}
 
-    <section class="section">
-        <div class="wrap">
-            <div class="grid-2">
-                <div class="card">
-                    <h2 style="font-size:1.3rem;margin-bottom:10px">Property Specifications</h2>
-                    <table class="spec-table">
+    <!-- Technical Specs, Overview & Assigned Specialist -->
+    <section class="loc-band${galleryImages.length > 1 ? ' loc-band--tinted' : ''}">
+        <div class="container">
+            <div class="loc-section-header">
+                <h2 class="location-section-title">Property Specifications &amp; Highlights</h2>
+                <p class="location-section-sub">Complete technical details verified by MyFactorySpace industrial specialists.</p>
+            </div>
+
+            <div class="ssr-two-col">
+                <div class="ssr-spec-card">
+                    <div class="seo-article-title" style="margin-bottom:0.65rem">
+                        <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
+                        <span>Full Building Specifications</span>
+                    </div>
+                    <table class="ssr-spec-table">
                         <tbody>
                             ${specRows.map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${v}</td></tr>`).join('')}
                         </tbody>
                     </table>
                 </div>
 
-                <div class="card">
-                    <h2 style="font-size:1.3rem;margin-bottom:10px">Property Overview &amp; Highlights</h2>
-                    ${prop.description
-                        ? `<p style="margin:0 0 14px;color:#334155;white-space:pre-line">${escapeHtml(prop.description)}</p>`
-                        : `<p style="margin:0 0 14px;color:#334155">Verified ${escapeHtml(prop.type.toLowerCase())} ${escapeHtml(transactionLabel.toLowerCase())} in ${escapeHtml([parkName, city, 'Selangor'].filter(Boolean).join(', '))}. Contact our assigned specialist ${escapeHtml(specialist.name)} for full floor plans, site access details, and direct viewing schedules.</p>`
-                    }
-                    ${suitableList.length > 0 ? `
-                        <h3 style="font-size:1rem;margin:16px 0 10px">Suitable For</h3>
-                        <div class="tag-list">
-                            ${suitableList.map(s => `<span class="tag">${escapeHtml(s)}</span>`).join('')}
-                        </div>
-                    ` : ''}
-                    ${curatedPark ? `
-                        <div class="bm-note">
-                            <strong>About ${escapeHtml(curatedPark.displayName)}:</strong> ${escapeHtml(curatedPark.summary)}
-                            <div style="margin-top:8px"><a href="${escapeHtml(parkUrl)}" style="font-weight:700;text-decoration:underline;color:#065f46">View Full ${escapeHtml(curatedPark.name)} Guide, Specs &amp; All Units &rarr;</a></div>
-                        </div>
-                    ` : ''}
-                </div>
+                <article class="seo-article-card">
+                    <div class="seo-article-title">
+                        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                        <span>Property Overview</span>
+                    </div>
+                    <div class="seo-article-body">
+                        ${prop.description
+                            ? `<p style="white-space:pre-line">${escapeHtml(prop.description)}</p>`
+                            : `<p>Verified ${escapeHtml(prop.type.toLowerCase())} ${escapeHtml(transactionLabel.toLowerCase())} located in ${escapeHtml([parkName, city, 'Selangor'].filter(Boolean).join(', '))}. Contact our assigned specialist <strong>${escapeHtml(specialist.name)}</strong> for floor plans, site viewing, and HD brochure download.</p>`
+                        }
+                        ${suitableList.length > 0 ? `
+                            <div style="margin-top:0.95rem">
+                                <div style="font-size:0.75rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#64748b;margin-bottom:0.45rem">Suitable For</div>
+                                <div class="ssr-suitable-tags">
+                                    ${suitableList.map(s => `<span class="ssr-suitable-pill"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>${escapeHtml(s)}</span></span>`).join('')}
+                                </div>
+                            </div>` : ''}
+                        ${curatedPark ? `
+                            <div class="ssr-bm-box">
+                                <strong>About ${escapeHtml(curatedPark.displayName)}:</strong> ${escapeHtml(curatedPark.summary)}
+                                <div style="margin-top:0.5rem">
+                                    <a href="${escapeHtml(parkUrl)}" style="font-weight:700;color:var(--primary-dark);text-decoration:underline">Explore Full ${escapeHtml(curatedPark.name)} Guide &amp; All Units &rarr;</a>
+                                </div>
+                            </div>` : ''}
+                    </div>
+                </article>
             </div>
-        </div>
-    </section>
 
-    <section class="section">
-        <div class="wrap">
-            <div class="agent-box">
-                <div class="agent-id">
-                    <img src="${escapeHtml(specialist.image)}" alt="${escapeHtml(specialist.name)}" class="agent-avatar" width="60" height="60" loading="lazy">
-                    <div>
-                        <div style="font-size:.76rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#86efac">Assigned Property Specialist</div>
-                        <h2 style="font-size:1.35rem;margin-top:2px">${escapeHtml(specialist.name)}${specialist.ren ? ` (${escapeHtml(specialist.ren)})` : ''}</h2>
-                        <p>Schedule an on-site viewing, request the downloadable HD brochure, or enquire about similar units in ${escapeHtml(parkName || city)}.</p>
+            <!-- Standardized Specialist CTA Banner -->
+            <div class="loc-cta-banner">
+                <div class="loc-cta-agent">
+                    <img src="${escapeHtml(specialist.image)}" alt="${escapeHtml(specialist.name)}" class="loc-cta-avatar" width="60" height="60" loading="lazy" onerror="this.onerror=null;this.src='/assets/branding/company_logo.png';">
+                    <div class="loc-cta-copy">
+                        <div class="loc-cta-role">Assigned Property Specialist</div>
+                        <h2>${escapeHtml(specialist.name)}${specialist.ren ? ` (${escapeHtml(specialist.ren)})` : ''}</h2>
+                        <p>Schedule an on-site viewing, download the HD PDF brochure, or compare similar units in ${escapeHtml(parkName || city)}.</p>
                     </div>
                 </div>
-                <div style="display:flex;flex-wrap:wrap;gap:10px">
-                    <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-wa">WhatsApp ${escapeHtml(specialist.phone)}</a>
-                    <a href="${escapeHtml(brochureUrl)}" class="btn btn-outline">Open HD Brochure</a>
+                <div class="loc-cta-actions">
+                    <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" class="btn loc-cta-btn-wa">
+                        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> <span>WhatsApp ${escapeHtml(specialist.phone)}</span>
+                    </a>
+                    <a href="${escapeHtml(brochureUrl)}" class="btn loc-cta-btn-owner">
+                        <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> <span>Open HD Brochure</span>
+                    </a>
                 </div>
             </div>
         </div>
     </section>
 
     ${relatedListings.length > 0 ? `
-    <section class="section">
-        <div class="wrap">
-            <div class="section-head">
-                <div>
-                    <h2>Similar Industrial Units ${parkName ? `in ${escapeHtml(parkName)} &amp; ${escapeHtml(city)}` : `in ${escapeHtml(city)}`}</h2>
-                    <p>Compare active factories and warehouses currently available.</p>
+    <section class="loc-band${galleryImages.length > 1 ? '' : ' loc-band--tinted'}">
+        <div class="container">
+            <div class="loc-section-header">
+                <h2 class="location-section-title">Similar Industrial Units ${parkName ? `in ${escapeHtml(parkName)} &amp; ${escapeHtml(city)}` : `in ${escapeHtml(city)}`}</h2>
+                <p class="location-section-sub">Compare other owner-verified factories and warehouses currently available.</p>
+                <div class="loc-header-actions">
+                    <a href="${escapeHtml(parkUrl)}" class="loc-action-pill">
+                        <span>Explore ${escapeHtml(parkName || city)}</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                    </a>
                 </div>
-                <a href="${escapeHtml(parkUrl)}" class="btn btn-outline btn-sm">Explore ${escapeHtml(parkName || city)}</a>
             </div>
-            <div class="grid-3">
-                ${relatedListings.map(rp => {
-                    const rSlug = buildPropertySlug(rp);
-                    const rUrl = `/property/${encodeURIComponent(rSlug)}`;
-                    const rRent = isRentListing(rp);
-                    return `
-                    <article class="prop-card">
-                        <a href="${escapeHtml(rUrl)}" class="prop-thumb">
-                            <img src="${escapeHtml(rp.primaryImage)}" alt="${escapeHtml(`${rp.title} — ${rp.type} in ${rp.park || rp.location}`)}" width="640" height="400" loading="lazy" decoding="async">
-                            <div class="badge-row">
-                                <span class="badge ${rRent ? 'badge-rent' : 'badge-sale'}">${rRent ? 'FOR RENT' : 'FOR SALE'}</span>
-                                ${rp.tenure ? `<span class="badge badge-tenure">${escapeHtml(rp.tenure)}</span>` : ''}
-                            </div>
-                        </a>
-                        <div class="prop-body">
-                            <div class="prop-price">${escapeHtml(formatDisplayPrice(rp))}</div>
-                            <h3 class="prop-title"><a href="${escapeHtml(rUrl)}">${escapeHtml(rp.title)}</a></h3>
-                            <div class="prop-meta">${escapeHtml([rp.park, rp.location].filter(Boolean).join(', '))}</div>
-                            <div class="prop-footer">
-                                <a href="${escapeHtml(rUrl)}" class="btn btn-primary btn-sm">View Details</a>
-                            </div>
-                        </div>
-                    </article>`;
-                }).join('')}
+            <div class="property-grid">
+                ${relatedListings.map(rp => renderStandardPropertyCardHtml(rp, rp.park || city, specialist)).join('')}
             </div>
         </div>
     </section>` : ''}`;
@@ -483,6 +502,7 @@ async function handler(req, res) {
         robots,
         jsonLdGraph,
         branding,
+        activeCitySlug: citySlug,
         bodyHtml,
         whatsappUrl: waUrl
     });

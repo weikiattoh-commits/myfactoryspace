@@ -32,9 +32,15 @@ const DEFAULT_BRANDING = {
     primaryDarkColor: '#064e3b',
     accentColor: '#dcfce7',
     logoUrl: `${SITE_ORIGIN}/assets/branding/company_logo.png`,
+    logoHeight: 66,
     contactEmail: 'info@MyFactorySpace.com',
     contactPhone: '+60 3-9054 8582',
-    contactAddress: 'No. 2-3, Jalan Radin Anum 2, Bandar Baru Sri Petaling, 57000 Kuala Lumpur'
+    contactAddress: 'No. 2-3, Jalan Radin Anum 2, Bandar Baru Sri Petaling, 57000 Kuala Lumpur',
+    facebook: 'https://www.facebook.com/myfactoryspacemy',
+    instagram: 'https://www.instagram.com/myfactoryspacemy/',
+    whatsapp: '60163117162',
+    copyright: '© 2026 MyFactorySpace Real Estate. All rights reserved.',
+    insightsEnabled: true
 };
 
 let _cachedDbTarget = null;
@@ -447,19 +453,34 @@ async function loadCatalogData() {
     }
 
     const gen = (settingsMap.general_settings && typeof settingsMap.general_settings === 'object') ? settingsMap.general_settings : {};
-    const br = (settingsMap.branding_settings && typeof settingsMap.branding_settings === 'object')
-        ? settingsMap.branding_settings
-        : ((gen.branding && typeof gen.branding === 'object') ? gen.branding : {});
+    const genBranding = (gen.branding && typeof gen.branding === 'object') ? gen.branding : {};
+    const sepBranding = (settingsMap.branding_settings && typeof settingsMap.branding_settings === 'object') ? settingsMap.branding_settings : {};
+    // Merge both cleanly so general_settings.branding (saved by Dashboard > Settings) always applies
+    const br = Object.assign({}, sepBranding, genBranding);
+
+    const pickColor = (val, fallback) => /^#[0-9a-f]{3,8}$/i.test(String(val || '').trim()) ? String(val).trim() : fallback;
+    const parsedLogoH = br.logoHeight !== undefined && br.logoHeight !== null && !Number.isNaN(Number(br.logoHeight))
+        ? Math.max(28, Math.min(120, parseInt(br.logoHeight, 10)))
+        : DEFAULT_BRANDING.logoHeight;
+    const rawWaSetting = String(gen.whatsapp || gen.whatsappNumber || gen.phone || DEFAULT_BRANDING.whatsapp).replace(/\D/g, '');
+    const normalizedWaSetting = rawWaSetting.startsWith('0') ? `6${rawWaSetting}` : (rawWaSetting || DEFAULT_BRANDING.whatsapp);
 
     const branding = {
-        companyName: String(br.companyName || gen.companyName || DEFAULT_BRANDING.companyName).trim(),
-        primaryColor: /^#[0-9a-f]{3,8}$/i.test(String(br.primaryColor || '')) ? String(br.primaryColor) : DEFAULT_BRANDING.primaryColor,
-        primaryDarkColor: /^#[0-9a-f]{3,8}$/i.test(String(br.primaryDarkColor || '')) ? String(br.primaryDarkColor) : DEFAULT_BRANDING.primaryDarkColor,
-        accentColor: /^#[0-9a-f]{3,8}$/i.test(String(br.accentColor || '')) ? String(br.accentColor) : DEFAULT_BRANDING.accentColor,
+        companyName: String(br.companyName || gen.companyName || DEFAULT_BRANDING.companyName).trim() || DEFAULT_BRANDING.companyName,
+        primaryColor: pickColor(br.primaryColor, DEFAULT_BRANDING.primaryColor),
+        primaryDarkColor: pickColor(br.primaryDarkColor, DEFAULT_BRANDING.primaryDarkColor),
+        accentColor: pickColor(br.accentColor, DEFAULT_BRANDING.accentColor),
         logoUrl: normalizeImageUrl(br.logoUrl || br.logo || gen.logoUrl || '', DEFAULT_BRANDING.logoUrl),
-        contactEmail: String(gen.contactEmail || DEFAULT_BRANDING.contactEmail).trim(),
-        contactPhone: String(gen.contactPhone || DEFAULT_BRANDING.contactPhone).trim(),
-        contactAddress: String(gen.contactAddress || DEFAULT_BRANDING.contactAddress).trim()
+        logoHeight: parsedLogoH,
+        faviconUrl: normalizeImageUrl(br.faviconUrl || '', ''),
+        contactEmail: String(gen.email || gen.contactEmail || DEFAULT_BRANDING.contactEmail).trim(),
+        contactPhone: String(gen.phone || gen.contactPhone || DEFAULT_BRANDING.contactPhone).trim(),
+        contactAddress: String(gen.address || gen.contactAddress || DEFAULT_BRANDING.contactAddress).trim(),
+        facebook: String(gen.facebook || DEFAULT_BRANDING.facebook).trim(),
+        instagram: String(gen.instagram || DEFAULT_BRANDING.instagram).trim(),
+        whatsapp: normalizedWaSetting,
+        copyright: String(gen.copyright || DEFAULT_BRANDING.copyright).trim(),
+        insightsEnabled: !(gen.insightsEnabled === false || String(gen.insightsEnabled) === 'false')
     };
 
     const insightsArticles = Array.isArray(settingsMap.insights_articles) ? settingsMap.insights_articles : [];

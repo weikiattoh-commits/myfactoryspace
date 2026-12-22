@@ -5,8 +5,8 @@
  *
  * Route: /parks/:slug -> rewritten to /api/park-page?slug=:slug
  *
- * Delivers complete, crawlable HTML + live Supabase active units + verified park facts +
- * RealEstateListing / ItemList / FAQPage / BreadcrumbList JSON-LD + edge caching.
+ * Standardized with www.myfactoryspace.com UI/UX (matching location.html & index.html)
+ * while delivering 100% crawlable SSR HTML + live Supabase units + JSON-LD structured data.
  */
 
 const {
@@ -18,7 +18,6 @@ const {
     parseNumericPrice,
     isRentListing,
     formatMYR,
-    formatDisplayPrice,
     isActiveStatus,
     buildPropertySlug,
     parksMatchLoose,
@@ -35,7 +34,10 @@ const {
     propertyBelongsToPark
 } = require('./_park-profiles');
 
-const { renderSsrPage } = require('./_ssr-layout');
+const {
+    renderStandardPropertyCardHtml,
+    renderSsrPage
+} = require('./_ssr-layout');
 
 function extractSlugFromReq(req) {
     const querySlug = req.query && req.query.slug ? String(req.query.slug) : '';
@@ -76,74 +78,47 @@ function summarizePriceRange(listings) {
         summaryText: parts.join(' | '),
         kpiValue: salePrices.length
             ? (Math.min(...salePrices) === Math.max(...salePrices) ? formatMYR(Math.min(...salePrices)) : `${formatMYR(Math.min(...salePrices))} – ${formatMYR(Math.max(...salePrices))}`)
-            : (rentPrices.length ? `From ${formatMYR(Math.min(...rentPrices), true)}` : 'Request Latest Prices')
+            : (rentPrices.length ? `From ${formatMYR(Math.min(...rentPrices), true)}` : 'Upon Request')
     };
 }
 
-function renderPropertyCard(prop, parkDisplayName) {
-    const propSlug = buildPropertySlug(prop);
-    const propUrl = `/property/${encodeURIComponent(propSlug)}`;
-    const brochureUrl = `/properties.html?id=${encodeURIComponent(prop.id)}`;
-    const isRent = isRentListing(prop);
-    const priceLabel = formatDisplayPrice(prop);
-    const imgAlt = `${prop.title} — ${prop.type} ${isRent ? 'for Rent' : 'for Sale'} in ${prop.park || parkDisplayName}, ${prop.location}`;
-
-    const chips = [];
-    if (prop.type) chips.push(prop.type);
-    if (prop.builtUp) chips.push(`Built-Up: ${prop.builtUp}`);
-    if (prop.landArea) chips.push(`Land: ${prop.landArea}`);
-    if (prop.power) chips.push(`Power: ${prop.power}`);
-    if (prop.ceilingHeight) chips.push(`Ceiling: ${prop.ceilingHeight}`);
-
-    return `
-    <article class="prop-card">
-        <a href="${escapeHtml(propUrl)}" class="prop-thumb">
-            <img src="${escapeHtml(prop.primaryImage)}" alt="${escapeHtml(imgAlt)}" width="640" height="400" loading="lazy" decoding="async">
-            <div class="badge-row">
-                <span class="badge ${isRent ? 'badge-rent' : 'badge-sale'}">${isRent ? 'FOR RENT' : 'FOR SALE'}</span>
-                ${prop.tenure ? `<span class="badge badge-tenure">${escapeHtml(prop.tenure)}</span>` : ''}
-            </div>
-        </a>
-        <div class="prop-body">
-            <div class="prop-price">${escapeHtml(priceLabel)}</div>
-            <h3 class="prop-title"><a href="${escapeHtml(propUrl)}">${escapeHtml(prop.title)}</a></h3>
-            <div class="prop-meta">${escapeHtml([prop.road, prop.park || parkDisplayName, prop.location].filter(Boolean).join(', '))}</div>
-            ${chips.length ? `<div class="prop-specs">${chips.slice(0, 4).map(c => `<span class="spec-chip">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
-            <div class="prop-footer">
-                <a href="${escapeHtml(propUrl)}" class="btn btn-primary btn-sm">View Full Specs</a>
-                <a href="${escapeHtml(brochureUrl)}" class="btn btn-outline btn-sm">Brochure</a>
-            </div>
-        </div>
-    </article>`;
-}
-
 function renderNotFoundPage(branding) {
-    const html = renderSsrPage({
+    return renderSsrPage({
         title: 'Industrial Park Directory | MyFactorySpace',
         description: 'Browse verified industrial parks, semi-detached factories, and Grade-A warehouses across Shah Alam, Subang Jaya, Petaling Jaya, and Klang.',
         canonicalUrl: `${SITE_ORIGIN}/properties.html`,
         robots: 'noindex, follow',
         branding,
         bodyHtml: `
-        <section class="hero">
-            <div class="wrap">
-                <h1>Industrial Park Not Found</h1>
-                <p class="hero-sub">The industrial park page you requested could not be found. Explore our flagship Klang Valley industrial hubs below.</p>
-                <div class="hero-actions">
-                    <a href="/parks/i-parc-2-shah-alam" class="btn btn-primary">Explore i-Parc 2 @ Shah Alam</a>
-                    <a href="/properties.html" class="btn btn-outline">Browse All Listings</a>
+        <section class="location-hero" style="background-image:url('/assets/images/drone_shahalam.jpg')">
+            <div class="location-hero-overlay"></div>
+            <div class="container location-hero-content">
+                <div class="loc-hero-top">
+                    <div class="loc-hero-copy">
+                        <div class="location-badge-pill"><i class="fa-solid fa-industry" aria-hidden="true"></i> <span>Klang Valley Industrial Directory</span></div>
+                        <h1 class="location-hero-title">Industrial Park Not Found</h1>
+                        <p class="location-hero-tagline">The industrial park page you requested could not be found. Explore our flagship Klang Valley industrial hubs below.</p>
+                    </div>
+                    <div class="loc-hero-actions">
+                        <a href="/parks/i-parc-2-shah-alam" class="loc-hero-btn-primary"><span>Explore i-Parc 2</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+                        <a href="/properties.html" class="loc-hero-btn-ghost"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> <span>All Listings</span></a>
+                    </div>
                 </div>
             </div>
         </section>
-        <section class="section">
-            <div class="wrap">
-                <div class="cluster-links">
-                    ${PARK_PROFILES.map(p => `<a href="/parks/${escapeHtml(p.slug)}" class="cluster-link">${escapeHtml(p.displayName)}</a>`).join('')}
+        <section class="loc-band">
+            <div class="container">
+                <div class="loc-parks-dock" style="margin-top:0">
+                    <div class="loc-parks-dock-head">
+                        <h2 class="loc-parks-dock-title"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> <span>Flagship Industrial Parks</span></h2>
+                    </div>
+                    <div class="parks-chip-grid">
+                        ${PARK_PROFILES.map(p => `<a href="/parks/${escapeHtml(p.slug)}" class="park-chip"><i class="fa-solid fa-map-pin" aria-hidden="true"></i><span>${escapeHtml(p.displayName)}</span></a>`).join('')}
+                    </div>
                 </div>
             </div>
         </section>`
     });
-    return html;
 }
 
 async function handler(req, res) {
@@ -164,7 +139,6 @@ async function handler(req, res) {
     let dbPark = null;
 
     if (profile) {
-        // 301 redirect alias URLs to canonical slug to consolidate SEO authority
         if (reqSlug && reqSlug !== profile.slug) {
             res.statusCode = 301;
             res.setHeader('Location', `${SITE_ORIGIN}/parks/${profile.slug}`);
@@ -174,7 +148,6 @@ async function handler(req, res) {
         }
         dbPark = parks.find(pk => pk && !pk.hidden && parksMatchLoose(pk.name, profile.name)) || null;
     } else if (reqSlug) {
-        // 2. Fall back to matching any dynamic park from Supabase `parks` table
         dbPark = parks.find(pk => {
             if (!pk || pk.hidden) return false;
             const cSlug = getCanonicalParkSlug(pk.name, pk.city);
@@ -218,13 +191,11 @@ async function handler(req, res) {
     const canonicalSlug = profile ? profile.slug : getCanonicalParkSlug(dbPark.name, dbPark.city);
     const canonicalUrl = `${SITE_ORIGIN}/parks/${canonicalSlug}`;
 
-    // Active listings inside this park
     const activeAll = properties.filter(isActiveStatus);
     const parkListings = activeAll
         .filter(p => propertyBelongsToPark(p, parkName, profile))
         .sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
 
-    // Nearby same-city listings if this park has 0 active units right now
     const sameCityAlternatives = parkListings.length === 0
         ? activeAll
             .filter(p => String(p.location || '').toLowerCase().includes(city.toLowerCase()))
@@ -236,17 +207,15 @@ async function handler(req, res) {
     const waMessage = `Hi ${specialist.name}, I'm interested in industrial factories/warehouses at ${displayName}. Please share available active & off-market units.`;
     const waUrl = buildWhatsAppUrl(specialist, waMessage);
 
-    // Choose lead hero image: prefer real listing photo from this park (great for Google Images!), else curated drone photo
     const parkPhotos = [];
     for (const item of parkListings) {
         for (const img of item.images) {
             if (!parkPhotos.includes(img)) parkPhotos.push(img);
         }
     }
-    const heroImage = parkPhotos[0] || normalizeImageUrl((profile && profile.heroImage) || '/assets/images/drone_shahalam.jpg');
-    const heroAlt = `${displayName} — Industrial Factories & Warehouses in ${section}, ${city}`;
+    const heroBgImage = normalizeImageUrl((profile && profile.heroImage) || '/assets/images/drone_shahalam.jpg');
+    const ogLeadImage = parkPhotos[0] || heroBgImage;
 
-    // Title & Meta Description with dynamic Month/Year freshness and live price range
     const priceSnippet = priceSummary.summaryText
         ? `${priceSummary.summaryText}.`
         : `Contact ${specialist.name} (${specialist.ren || 'Industrial Specialist'}) for active & off-market units.`;
@@ -259,7 +228,6 @@ async function handler(req, res) {
         ? profile.metaDescTemplate.replace('{PRICE_SNIPPET}', priceSnippet).slice(0, 220)
         : `Verified factories and warehouses for sale & rent in ${displayName}${section ? ` (${section})` : ''}, ${city}, Selangor. ${priceSnippet}`.slice(0, 220);
 
-    // Prevent Google thin/doorway page demotion for uncurated empty parks
     const isRichEnoughToIndex = Boolean(profile || parkListings.length > 0 || (dbPark && dbPark.remarks && dbPark.remarks.length >= 60));
     const robots = isRichEnoughToIndex
         ? 'index, follow, max-image-preview:large, max-snippet:-1'
@@ -275,11 +243,11 @@ async function handler(req, res) {
         developer: 'Developer',
         tenure: 'Land Tenure',
         propertyType: 'Property Type',
-        totalUnits: 'Total Development Scale',
+        totalUnits: 'Development Scale',
         landArea: 'Typical Land Area',
         builtUp: 'Typical Built-Up Area',
         powerSupply: 'Power Supply',
-        floorLoading: 'Floor Loading Capacity',
+        floorLoading: 'Floor Loading',
         ceilingHeight: 'Ceiling Height',
         roadWidth: 'Internal Road Width',
         lift: 'Cargo / Service Lift',
@@ -305,13 +273,37 @@ async function handler(req, res) {
             }
         ];
 
-    // Related parks in same city + flagship parks for tight internal cluster linking
     const relatedParks = PARK_PROFILES
         .filter(p => p.slug !== canonicalSlug)
         .sort((a, b) => (a.citySlug === citySlug ? -1 : 1) - (b.citySlug === citySlug ? -1 : 1))
-        .slice(0, 8);
+        .slice(0, 10);
 
-    // Build structured JSON-LD Graph
+    // 4-column logistics highlight cards matching location.html's .logistics-grid
+    const logisticsCards = [
+        {
+            icon: 'fa-road',
+            title: 'Expressway Connectivity',
+            desc: profile && Array.isArray(profile.highways)
+                ? profile.highways.slice(0, 3).join(' • ')
+                : `Direct Klang Valley expressway access serving ${city}, Subang Jaya, and Port Klang.`
+        },
+        {
+            icon: 'fa-bolt',
+            title: 'Power & Engineering',
+            desc: [facts.powerSupply, facts.floorLoading, facts.ceilingHeight].filter(Boolean).join(' • ') || '3-Phase high-amp industrial power and reinforced factory floor slabs.'
+        },
+        {
+            icon: 'fa-truck-fast',
+            title: 'Container & Loading',
+            desc: [facts.roadWidth, facts.lift].filter(Boolean).join(' • ') || 'Wide heavy-vehicle access roads engineered for 40-ft container circulation.'
+        },
+        {
+            icon: 'fa-building-circle-check',
+            title: 'Tenure & Corporate Profile',
+            desc: [facts.tenure, facts.developer, facts.totalUnits].filter(Boolean).join(' • ') || `Established industrial enclave in ${section}, ${city}.`
+        }
+    ];
+
     const jsonLdGraph = [
         {
             '@type': 'RealEstateAgent',
@@ -336,7 +328,7 @@ async function handler(req, res) {
             name: displayName,
             alternateName: (profile && profile.altNames) || [parkName],
             description: (profile && profile.summary) || metaDesc,
-            image: parkPhotos.length > 0 ? parkPhotos.slice(0, 5) : [heroImage],
+            image: parkPhotos.length > 0 ? parkPhotos.slice(0, 5) : [heroBgImage],
             address: {
                 '@type': 'PostalAddress',
                 addressLocality: city,
@@ -349,10 +341,7 @@ async function handler(req, res) {
             mainEntity: faqs.map(f => ({
                 '@type': 'Question',
                 name: f.q,
-                acceptedAnswer: {
-                    '@type': 'Answer',
-                    text: f.a
-                }
+                acceptedAnswer: { '@type': 'Answer', text: f.a }
             }))
         }
     ];
@@ -382,241 +371,262 @@ async function handler(req, res) {
                         url: pUrl
                     };
                 }
-                return {
-                    '@type': 'ListItem',
-                    position: idx + 1,
-                    item: listingNode
-                };
+                return { '@type': 'ListItem', position: idx + 1, item: listingNode };
             })
         });
     }
 
-    const altNamesRibbon = profile && Array.isArray(profile.altNames) && profile.altNames.length
-        ? `<div style="font-size:.82rem;color:#cbd5e1;margin-bottom:14px">Also known as: <strong>${escapeHtml(profile.altNames.join(' · '))}</strong></div>`
-        : '';
+    const listingsHtml = parkListings.length > 0
+        ? `<div class="property-grid">
+               ${parkListings.map(p => renderStandardPropertyCardHtml(p, displayName, specialist)).join('')}
+           </div>`
+        : `<div class="seo-article-card" style="margin-bottom:1.5rem">
+               <div class="seo-article-title"><i class="fa-solid fa-key" aria-hidden="true"></i> <span>Private &amp; Off-Market Units at ${escapeHtml(displayName)}</span></div>
+               <div class="seo-article-body">
+                   <p>Supply at <strong>${escapeHtml(displayName)}</strong> is tightly held${facts.totalUnits ? ` (${escapeHtml(facts.totalUnits)})` : ''}, and several owners market units confidentially off-market. Contact our territory specialist <strong>${escapeHtml(specialist.name)}</strong> directly for private availability and upcoming tenant handovers.</p>
+               </div>
+               <div style="display:flex;flex-wrap:wrap;gap:0.6rem;margin-top:0.95rem">
+                   <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" class="btn loc-cta-btn-wa" style="min-block-size:38px;padding:0.48rem 1rem;border-radius:10px;font-size:0.82rem;font-weight:700;display:inline-flex;align-items:center;gap:0.42rem">
+                       <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> <span>WhatsApp ${escapeHtml(specialist.name)}</span>
+                   </a>
+                   <a href="/properties.html?location=${encodeURIComponent(city)}" class="loc-action-pill" style="min-block-size:38px;padding:0.48rem 1rem;border-radius:10px">
+                       <span>Browse All ${escapeHtml(city)} Listings</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                   </a>
+               </div>
+           </div>
+           ${sameCityAlternatives.length > 0 ? `
+           <div class="loc-section-header" style="margin-top:2rem">
+               <h2 class="location-section-title">Nearby Verified Factories in ${escapeHtml(city)}</h2>
+               <p class="location-section-sub">Active factories and warehouses currently available near ${escapeHtml(displayName)}.</p>
+           </div>
+           <div class="property-grid">
+               ${sameCityAlternatives.map(p => renderStandardPropertyCardHtml(p, p.park || city, specialist)).join('')}
+           </div>` : ''}`;
 
-    const galleryHtml = parkPhotos.length > 1
+    const gallerySectionHtml = parkPhotos.length > 1
         ? `
-        <section class="section">
-            <div class="wrap">
-                <div class="section-head">
-                    <div>
-                        <h2>${escapeHtml(displayName)} Photo Gallery</h2>
-                        <p>Actual verified factory exteriors, internal loading bays, and road infrastructure at ${escapeHtml(parkName)}.</p>
-                    </div>
+        <section class="loc-band">
+            <div class="container">
+                <div class="loc-section-header">
+                    <h2 class="location-section-title">${escapeHtml(displayName)} Photo Gallery</h2>
+                    <p class="location-section-sub">Actual verified exterior facades, loading bays, and wide access roads at ${escapeHtml(parkName)}.</p>
                 </div>
-                <div class="gallery-grid">
+                <div class="ssr-gallery-grid">
                     ${parkPhotos.slice(0, 8).map((img, i) => `
-                        <figure class="gallery-item" style="margin:0">
-                            <img src="${escapeHtml(img)}" alt="${escapeHtml(`${displayName} — Industrial Factory View ${i + 1} (${section}, ${city})`)}" width="420" height="315" loading="lazy" decoding="async">
-                        </figure>
-                    `).join('')}
+                    <figure class="ssr-gallery-card">
+                        <img src="${escapeHtml(img)}" alt="${escapeHtml(`${displayName} — Industrial Factory View ${i + 1} (${section}, ${city})`)}" width="420" height="315" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/images/hero.jpg';">
+                    </figure>`).join('')}
                 </div>
             </div>
         </section>`
         : '';
-
-    const listingsSectionHtml = parkListings.length > 0
-        ? `
-        <section class="section" id="available-units">
-            <div class="wrap">
-                <div class="section-head">
-                    <div>
-                        <h2>Active Units For Sale &amp; Rent at ${escapeHtml(displayName)} (${parkListings.length})</h2>
-                        <p>Updated ${escapeHtml(dateInfo.en)} &middot; ${escapeHtml(priceSummary.summaryText || 'Direct owner-verified industrial listings')}</p>
-                    </div>
-                    <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-wa btn-sm">Request Off-Market Units</a>
-                </div>
-                <div class="grid-3">
-                    ${parkListings.map(p => renderPropertyCard(p, displayName)).join('')}
-                </div>
-            </div>
-        </section>`
-        : `
-        <section class="section" id="available-units">
-            <div class="wrap">
-                <div class="card" style="border-left:4px solid var(--brand)">
-                    <h2 style="font-size:1.3rem;margin-bottom:8px">Private &amp; Off-Market Units at ${escapeHtml(displayName)}</h2>
-                    <p style="margin:0 0 14px;color:#334155">Active public units at <strong>${escapeHtml(displayName)}</strong> turn over quickly because supply is tightly held${profile && profile.facts.totalUnits ? ` (${escapeHtml(profile.facts.totalUnits)})` : ''}. We regularly represent confidential owner sales and upcoming tenant handovers not listed publicly.</p>
-                    <div style="display:flex;flex-wrap:wrap;gap:10px">
-                        <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-wa">WhatsApp ${escapeHtml(specialist.name)} for Off-Market List</a>
-                        <a href="/properties.html?location=${encodeURIComponent(city)}" class="btn btn-outline">View All ${escapeHtml(city)} Listings</a>
-                    </div>
-                </div>
-                ${sameCityAlternatives.length > 0 ? `
-                <div style="margin-top:26px">
-                    <div class="section-head">
-                        <div>
-                            <h2>Nearby Available Factories in ${escapeHtml(city)}</h2>
-                            <p>Verified active industrial properties close to ${escapeHtml(displayName)}.</p>
-                        </div>
-                    </div>
-                    <div class="grid-3">
-                        ${sameCityAlternatives.map(p => renderPropertyCard(p, p.park || city)).join('')}
-                    </div>
-                </div>` : ''}
-            </div>
-        </section>`;
 
     const bodyHtml = `
-    <section class="hero">
-        <div class="wrap">
-            <nav class="breadcrumb" aria-label="Breadcrumb">
+    <!-- Architectural Hero (Standardized with location.html) -->
+    <section class="location-hero" style="background-image:url('${escapeHtml(parkPhotos[0] || heroBgImage)}')">
+        <div class="location-hero-overlay"></div>
+        <div class="container location-hero-content">
+            <nav class="loc-breadcrumb" aria-label="Breadcrumb">
                 <a href="/">Home</a>
-                <span aria-hidden="true">/</span>
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 <a href="/location.html?city=${encodeURIComponent(citySlug)}">${escapeHtml(city)}</a>
-                <span aria-hidden="true">/</span>
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 <span aria-current="page">${escapeHtml(parkName)}</span>
             </nav>
-            <div class="hero-grid">
-                <div>
-                    <div class="pill-row">
-                        <span class="pill pill-accent">${escapeHtml(city)}, Selangor</span>
-                        <span class="pill">${escapeHtml(section)}</span>
-                        ${profile && profile.facts.tenure ? `<span class="pill">${escapeHtml(profile.facts.tenure)}</span>` : ''}
-                        <span class="pill">Updated ${escapeHtml(dateInfo.en)}</span>
+
+            <div class="loc-hero-top">
+                <div class="loc-hero-copy">
+                    <div class="location-badge-pill">
+                        <i class="fa-solid fa-earth-americas" aria-hidden="true"></i>
+                        <span>${escapeHtml(`${city} • ${section} • Updated ${dateInfo.en}`)}</span>
                     </div>
-                    <h1>${escapeHtml(displayName)} — Factory &amp; Warehouse For Sale &amp; Rent</h1>
-                    ${altNamesRibbon}
-                    <p class="hero-sub">${escapeHtml((profile && profile.tagline) || `Verified industrial factories and corporate warehouses in ${displayName}, ${city}, Selangor.`)}</p>
-                    <div class="hero-actions">
-                        <a href="#available-units" class="btn btn-primary">${parkListings.length > 0 ? `View ${parkListings.length} Active Unit${parkListings.length > 1 ? 's' : ''}` : 'Check Latest Availability'}</a>
-                        <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-wa">WhatsApp ${escapeHtml(specialist.name)}</a>
-                        <a href="/properties.html?location=${encodeURIComponent(city)}" class="btn btn-outline">All ${escapeHtml(city)} Factories</a>
+                    <h1 class="location-hero-title">${escapeHtml(displayName)} — Factory &amp; Warehouse For Sale &amp; Rent</h1>
+                    <p class="location-hero-tagline">${escapeHtml((profile && profile.tagline) || `Verified factories and corporate warehouses in ${displayName}, ${city}, Selangor.`)}</p>
+                    ${profile && Array.isArray(profile.altNames) && profile.altNames.length ? `<p class="hero-alt-names">Also searched as: <strong>${escapeHtml(profile.altNames.join(' · '))}</strong></p>` : ''}
+                </div>
+                <div class="loc-hero-actions">
+                    <a href="#available-units" class="loc-hero-btn-primary">
+                        <span>${parkListings.length > 0 ? `View ${parkListings.length} Unit${parkListings.length > 1 ? 's' : ''}` : 'View Availability'}</span>
+                        <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
+                    </a>
+                    <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" class="loc-hero-btn-wa">
+                        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> <span>WhatsApp ${escapeHtml(specialist.name)}</span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="location-quick-stats">
+                <div class="location-stat-card">
+                    <span class="loc-stat-icon" aria-hidden="true"><i class="fa-solid fa-building"></i></span>
+                    <div class="loc-stat-meta">
+                        <div class="location-stat-val">${parkListings.length > 0 ? `${parkListings.length} Verified Unit${parkListings.length > 1 ? 's' : ''}` : 'Off-Market Ready'}</div>
+                        <div class="location-stat-label">Active Listings</div>
                     </div>
                 </div>
-                <div class="hero-media">
-                    <img src="${escapeHtml(heroImage)}" alt="${escapeHtml(heroAlt)}" width="800" height="500" fetchpriority="high" decoding="async">
+                <div class="location-stat-card">
+                    <span class="loc-stat-icon" aria-hidden="true"><i class="fa-solid fa-tag"></i></span>
+                    <div class="loc-stat-meta">
+                        <div class="location-stat-val">${escapeHtml(priceSummary.kpiValue)}</div>
+                        <div class="location-stat-label">Price Guide</div>
+                    </div>
+                </div>
+                <div class="location-stat-card">
+                    <span class="loc-stat-icon" aria-hidden="true"><i class="fa-solid fa-file-contract"></i></span>
+                    <div class="loc-stat-meta">
+                        <div class="location-stat-val">${escapeHtml((facts.tenure || 'Industrial Title').replace(/\s*\(.*?\)/g, ''))}</div>
+                        <div class="location-stat-label">Land Tenure</div>
+                    </div>
+                </div>
+                <div class="location-stat-card">
+                    <span class="loc-stat-icon" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>
+                    <div class="loc-stat-meta">
+                        <div class="location-stat-val">${escapeHtml(facts.powerSupply ? facts.powerSupply.split(',')[0] : section)}</div>
+                        <div class="location-stat-label">${facts.powerSupply ? 'Power Supply' : 'Industrial Zone'}</div>
+                    </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <div class="wrap">
-        <div class="kpi-strip">
-            <div class="kpi-card">
-                <div class="kpi-label">Active Units</div>
-                <div class="kpi-val">${parkListings.length > 0 ? `${parkListings.length} Verified Listing${parkListings.length > 1 ? 's' : ''}` : 'Off-Market Ready'}</div>
+    <!-- Band 1: Standardized Property Grid -->
+    <section class="loc-band" id="available-units">
+        <div class="container">
+            <div class="loc-section-header">
+                <h2 class="location-section-title">Verified Industrial Units at ${escapeHtml(displayName)}</h2>
+                <p class="location-section-sub">Owner-verified factories and corporate warehouses available for sale and rent in ${escapeHtml(section)}, ${escapeHtml(city)}.</p>
+                <div class="loc-header-actions">
+                    <span class="loc-count-pill">
+                        <i class="fa-solid fa-building" aria-hidden="true"></i>
+                        <span>${parkListings.length > 0 ? `${parkListings.length} Active Unit${parkListings.length > 1 ? 's' : ''}` : 'Off-Market Units Available'}</span>
+                    </span>
+                    ${priceSummary.summaryText ? `<span class="loc-count-pill"><i class="fa-solid fa-tag" aria-hidden="true"></i><span>${escapeHtml(priceSummary.summaryText)}</span></span>` : ''}
+                    <a href="/properties.html?location=${encodeURIComponent(city)}" class="loc-action-pill">
+                        <span>All ${escapeHtml(city)} Listings</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </div>
             </div>
-            <div class="kpi-card">
-                <div class="kpi-label">Current Price Guide</div>
-                <div class="kpi-val">${escapeHtml(priceSummary.kpiValue)}</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-label">Tenure</div>
-                <div class="kpi-val">${escapeHtml((profile && profile.facts.tenure) || 'Industrial Title')}</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-label">Location Zone</div>
-                <div class="kpi-val">${escapeHtml(section)}</div>
-            </div>
+
+            ${listingsHtml}
         </div>
-    </div>
+    </section>
 
-    ${listingsSectionHtml}
+    <!-- Band 2: Strategic Market Overview, Technical Specs & Logistics Grid -->
+    <section class="loc-band loc-band--tinted">
+        <div class="container">
+            <div class="loc-section-header">
+                <h2 class="location-section-title">${escapeHtml(displayName)} — Specifications &amp; Logistics Overview</h2>
+                <p class="location-section-sub">Verified development profile, technical building specs, highway connectivity, and recommended industrial usages.</p>
+            </div>
 
-    <section class="section">
-        <div class="wrap">
-            <div class="grid-2">
-                <article class="card">
-                    <h2 style="font-size:1.32rem;margin-bottom:12px">About ${escapeHtml(displayName)}</h2>
-                    <p style="margin:0 0 12px;color:#334155">${escapeHtml((profile && profile.summary) || (dbPark && dbPark.remarks) || `${displayName} is a strategic industrial hub located in ${section}, ${city}, Selangor offering factories and warehouse space with strong Klang Valley highway connectivity.`)}</p>
-                    ${profile && profile.highlights ? `
-                        <h3 style="font-size:1rem;margin:16px 0 8px">Why Companies Choose ${escapeHtml(parkName)}</h3>
-                        <ul class="bullet-list">
-                            ${profile.highlights.map(h => `<li>${escapeHtml(h)}</li>`).join('')}
-                        </ul>
-                    ` : ''}
-                    ${profile && profile.bmSummary ? `
-                        <div class="bm-note">
-                            <strong>Ringkasan (Bahasa Melayu — ${escapeHtml(dateInfo.bm)}):</strong> ${escapeHtml(profile.bmSummary)}
-                        </div>
-                    ` : ''}
+            <div class="ssr-two-col">
+                <article class="seo-article-card">
+                    <div class="seo-article-title">
+                        <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+                        <span>Strategic Industrial Profile — ${escapeHtml(parkName)}</span>
+                    </div>
+                    <div class="seo-article-body">
+                        <p>${escapeHtml((profile && profile.summary) || (dbPark && dbPark.remarks) || `${displayName} is an established industrial hub in ${section}, ${city}, Selangor with convenient Klang Valley expressway connectivity.`)}</p>
+                        ${profile && Array.isArray(profile.highlights) && profile.highlights.length ? `
+                            <ul class="ssr-highlights-list">
+                                ${profile.highlights.map(h => `<li>${escapeHtml(h)}</li>`).join('')}
+                            </ul>` : ''}
+                        ${profile && profile.bmSummary ? `
+                            <div class="ssr-bm-box">
+                                <strong>Ringkasan Bahasa Melayu (${escapeHtml(dateInfo.bm)}):</strong> ${escapeHtml(profile.bmSummary)}
+                            </div>` : ''}
+                        ${profile && Array.isArray(profile.suitableFor) && profile.suitableFor.length ? `
+                            <div style="margin-top:0.95rem">
+                                <div style="font-size:0.75rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#64748b;margin-bottom:0.4rem">Ideal Industrial Operations</div>
+                                <div class="ssr-suitable-tags">
+                                    ${profile.suitableFor.map(s => `<span class="ssr-suitable-pill"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>${escapeHtml(s)}</span></span>`).join('')}
+                                </div>
+                            </div>` : ''}
+                    </div>
                 </article>
 
-                <div class="card">
-                    <h2 style="font-size:1.32rem;margin-bottom:10px">Technical Specifications &amp; Project Facts</h2>
-                    <table class="spec-table">
+                <div class="ssr-spec-card">
+                    <div class="seo-article-title" style="margin-bottom:0.65rem">
+                        <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
+                        <span>Technical Specifications</span>
+                    </div>
+                    <table class="ssr-spec-table">
                         <tbody>${factRowsHtml}</tbody>
                     </table>
                 </div>
             </div>
-        </div>
-    </section>
 
-    ${(profile && (profile.highways || profile.suitableFor)) ? `
-    <section class="section">
-        <div class="wrap">
-            <div class="grid-2">
-                ${profile.highways ? `
-                <div class="card">
-                    <h2 style="font-size:1.25rem;margin-bottom:12px">Expressway &amp; Logistics Connectivity</h2>
-                    <ul class="bullet-list">
-                        ${profile.highways.map(hw => `<li>${escapeHtml(hw)}</li>`).join('')}
-                    </ul>
-                </div>` : ''}
-                ${profile.suitableFor ? `
-                <div class="card">
-                    <h2 style="font-size:1.25rem;margin-bottom:12px">Suitable Industrial Operations</h2>
-                    <div class="tag-list">
-                        ${profile.suitableFor.map(s => `<span class="tag">${escapeHtml(s)}</span>`).join('')}
+            <div class="logistics-grid">
+                ${logisticsCards.map(item => `
+                <div class="logistics-card">
+                    <div class="logistics-card-head">
+                        <div class="logistics-icon-wrap" aria-hidden="true"><i class="fa-solid ${item.icon}"></i></div>
+                        <h3 class="logistics-card-title">${escapeHtml(item.title)}</h3>
                     </div>
-                </div>` : ''}
-            </div>
-        </div>
-    </section>` : ''}
-
-    ${galleryHtml}
-
-    <section class="section">
-        <div class="wrap">
-            <div class="agent-box">
-                <div class="agent-id">
-                    <img src="${escapeHtml(specialist.image)}" alt="${escapeHtml(specialist.name)}" class="agent-avatar" width="60" height="60" loading="lazy">
-                    <div>
-                        <div style="font-size:.76rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#86efac">Territory Specialist — ${escapeHtml(parkName)}</div>
-                        <h2 style="font-size:1.35rem;margin-top:2px">${escapeHtml(specialist.name)}${specialist.ren ? ` (${escapeHtml(specialist.ren)})` : ''}</h2>
-                        <p>Looking to buy, rent, or list a factory unit at ${escapeHtml(displayName)}? Get direct owner layouts, latest transacted prices, and fast site viewing arrangements.</p>
-                    </div>
-                </div>
-                <div style="display:flex;flex-wrap:wrap;gap:10px">
-                    <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener" class="btn btn-wa">WhatsApp ${escapeHtml(specialist.phone)}</a>
-                    <a href="/#contact" class="btn btn-outline">List Your ${escapeHtml(parkName)} Unit</a>
-                </div>
+                    <p class="logistics-card-desc">${escapeHtml(item.desc)}</p>
+                </div>`).join('')}
             </div>
         </div>
     </section>
 
-    <section class="section">
-        <div class="wrap">
-            <div class="section-head">
-                <div>
-                    <h2>Frequently Asked Questions — ${escapeHtml(displayName)}</h2>
-                    <p>Key specifications, freehold status, pricing, and logistics answers for buyers and tenants.</p>
-                </div>
+    ${gallerySectionHtml}
+
+    <!-- Band 3: Native FAQ Accordion, Territory Specialist CTA & Nearby Parks -->
+    <section class="loc-band${parkPhotos.length > 1 ? ' loc-band--tinted' : ''}">
+        <div class="container">
+            <div class="loc-section-header">
+                <h2 class="location-section-title">Frequently Asked Questions — ${escapeHtml(displayName)}</h2>
+                <p class="location-section-sub">Key answers on freehold tenure, land &amp; built-up sizes, power supply, pricing, and highway links.</p>
             </div>
-            <div class="faq-list">
+
+            <div class="loc-faq-grid">
                 ${faqs.map((f, idx) => `
-                    <details class="faq-item"${idx === 0 ? ' open' : ''}>
-                        <summary>${escapeHtml(f.q)}</summary>
-                        <div class="faq-body">${escapeHtml(f.a)}</div>
-                    </details>
-                `).join('')}
+                <details class="faq-accordion-item"${idx === 0 ? ' open' : ''}>
+                    <summary class="faq-accordion-header">
+                        <span class="faq-marker" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
+                        <span>${escapeHtml(f.q)}</span>
+                    </summary>
+                    <div class="faq-accordion-body">${escapeHtml(f.a)}</div>
+                </details>`).join('')}
             </div>
-        </div>
-    </section>
 
-    <section class="section">
-        <div class="wrap">
-            <div class="section-head">
-                <div>
-                    <h2>Explore Nearby Klang Valley Industrial Parks</h2>
-                    <p>Compare factories and warehouses across neighboring industrial estates.</p>
+            <!-- Standardized Dark Specialist CTA Banner -->
+            <div class="loc-cta-banner">
+                <div class="loc-cta-agent">
+                    <img src="${escapeHtml(specialist.image)}" alt="${escapeHtml(specialist.name)}" class="loc-cta-avatar" width="60" height="60" loading="lazy" onerror="this.onerror=null;this.src='/assets/branding/company_logo.png';">
+                    <div class="loc-cta-copy">
+                        <div class="loc-cta-role">Territory Specialist &bull; ${escapeHtml(parkName)}</div>
+                        <h2>${escapeHtml(specialist.name)}${specialist.ren ? ` (${escapeHtml(specialist.ren)})` : ''}</h2>
+                        <p>Looking to buy, rent, or market a unit at ${escapeHtml(displayName)}? Get verified active units, latest transacted prices, and fast on-site viewing appointments.</p>
+                    </div>
+                </div>
+                <div class="loc-cta-actions">
+                    <a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" class="btn loc-cta-btn-wa">
+                        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> <span>WhatsApp ${escapeHtml(specialist.phone)}</span>
+                    </a>
+                    <a href="/#owner-section" class="btn loc-cta-btn-owner">
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i> <span>List Your Property</span>
+                    </a>
                 </div>
             </div>
-            <div class="cluster-links">
-                ${relatedParks.map(rp => `<a href="/parks/${escapeHtml(rp.slug)}" class="cluster-link">${escapeHtml(rp.displayName)}</a>`).join('')}
-                <a href="/location.html?city=${encodeURIComponent(citySlug)}" class="cluster-link">All ${escapeHtml(city)} Industrial Parks &rarr;</a>
+
+            <!-- Nearby Klang Valley Industrial Parks Explorer -->
+            <div class="loc-parks-dock">
+                <div class="loc-parks-dock-head">
+                    <h3 class="loc-parks-dock-title">
+                        <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
+                        <span>Explore Nearby Klang Valley Industrial Parks</span>
+                    </h3>
+                    <a href="/location.html?city=${encodeURIComponent(citySlug)}" class="loc-action-pill">
+                        <span>All ${escapeHtml(city)} Parks</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </div>
+                <div class="parks-chip-grid">
+                    ${relatedParks.map(rp => `
+                    <a href="/parks/${escapeHtml(rp.slug)}" class="park-chip">
+                        <i class="fa-solid fa-map-pin" aria-hidden="true"></i>
+                        <span>${escapeHtml(rp.displayName)}</span>
+                    </a>`).join('')}
+                </div>
             </div>
         </div>
     </section>`;
@@ -625,11 +635,12 @@ async function handler(req, res) {
         title: metaTitle,
         description: metaDesc,
         canonicalUrl,
-        ogImage: heroImage,
+        ogImage: ogLeadImage,
         ogType: 'website',
         robots,
         jsonLdGraph,
         branding,
+        activeCitySlug: citySlug,
         bodyHtml,
         whatsappUrl: waUrl
     });
