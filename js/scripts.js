@@ -4777,7 +4777,18 @@ Could you please share more information and arrange a viewing appointment? Thank
 
         const isPropertiesCatalogPage = !!document.getElementById('listing-schema-json') || window.location.pathname.toLowerCase().includes('properties');
         if (isPropertiesCatalogPage && targetProp) {
-            const listingUrl = `https://www.myfactoryspace.com/properties.html?id=${encodeURIComponent(directPropId)}`;
+            const slugParts = [];
+            const tTitle = String(targetProp.title || '').trim();
+            const tPark = String(targetProp.park || '').trim();
+            const tType = String(targetProp.type || '').trim();
+            const tLoc = String(targetProp.location || '').trim();
+            if (tTitle) slugParts.push(tTitle);
+            if (tPark && !tTitle.toLowerCase().includes(tPark.toLowerCase())) slugParts.push(tPark);
+            if (tType && !tTitle.toLowerCase().includes(tType.toLowerCase())) slugParts.push(tType);
+            if (tLoc && !slugParts.join(' ').toLowerCase().includes(tLoc.toLowerCase())) slugParts.push(tLoc);
+            const seoSlugBase = slugParts.join(' ').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 82).replace(/-+$/, '');
+            const canonicalSlug = seoSlugBase ? `${seoSlugBase}-${String(targetProp.id).trim()}` : String(directPropId).trim();
+            const listingUrl = `https://www.myfactoryspace.com/property/${encodeURIComponent(canonicalSlug)}`;
             const listingTitle = `${targetProp.title} — ${targetProp.location || 'Selangor'} ${targetProp.type || 'Industrial Property'} | MyFactorySpace`;
             const listingSpecs = [
                 targetProp.intent ? `For ${targetProp.intent}` : '',

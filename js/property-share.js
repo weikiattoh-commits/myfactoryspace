@@ -32,15 +32,71 @@
             .replace(/"/g, '&quot;');
     }
 
-    // Resolve public live URL for a property (ensures QR code & mobile links always work)
-    function getPropertyPublicUrl(propId) {
+    function slugifySeoText(text) {
+        return String(text || '')
+            .toLowerCase()
+            .normalize('NFKD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/&/g, ' and ')
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .replace(/-{2,}/g, '-');
+    }
+
+    function buildSeoPropertySlug(prop) {
+        if (!prop || !prop.id) return '';
+        const parts = [];
+        const title = String(prop.title || '').trim();
+        const park = String(prop.park || '').trim();
+        const type = String(prop.type || '').trim();
+        const location = String(prop.location || '').trim();
+        if (title) parts.push(title);
+        if (park && !title.toLowerCase().includes(park.toLowerCase())) parts.push(park);
+        if (type && !title.toLowerCase().includes(type.toLowerCase())) parts.push(type);
+        if (location && !parts.join(' ').toLowerCase().includes(location.toLowerCase())) parts.push(location);
+        const base = slugifySeoText(parts.join(' ')).slice(0, 82).replace(/-+$/, '');
+        const idClean = String(prop.id).trim();
+        return base ? `${base}-${idClean}` : idClean;
+    }
+
+    function lookupPropertyByIdForUrl(propId) {
+        if (!propId) return null;
+        const targetId = String(propId);
+        if (currentShareProp && String(currentShareProp.id) === targetId) return currentShareProp;
+        try {
+            if (Array.isArray(window.properties)) {
+                const found = window.properties.find(p => p && String(p.id) === targetId);
+                if (found) return found;
+            }
+            const cached = localStorage.getItem('industria_properties');
+            if (cached) {
+                const arr = JSON.parse(cached);
+                if (Array.isArray(arr)) {
+                    const found = arr.find(p => p && String(p.id) === targetId);
+                    if (found) return found;
+                }
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    // Resolve public live URL for a property (uses clean SSR /property/<slug> URL on production for rich SEO & WhatsApp previews)
+    function getPropertyPublicUrl(propIdOrObj, propObjOpt) {
+        const propObj = (propIdOrObj && typeof propIdOrObj === 'object')
+            ? propIdOrObj
+            : (propObjOpt && typeof propObjOpt === 'object' ? propObjOpt : lookupPropertyByIdForUrl(propIdOrObj));
+        const propId = (propIdOrObj && typeof propIdOrObj === 'object') ? propIdOrObj.id : propIdOrObj;
         if (!propId) return 'https://www.myfactoryspace.com/properties.html';
+        const seoSlug = propObj ? buildSeoPropertySlug(propObj) : '';
         try {
             const loc = window.location;
             const host = (loc.hostname || '').toLowerCase();
-            // If running on live domain or non-local server, use current origin
+            // On live production domain, use clean SSR /property/<slug> URL for rich WhatsApp/Facebook cards & SEO consolidation
             if (host.includes('myfactoryspace.com') || (host && !host.includes('localhost') && !host.includes('127.0.0.1') && loc.protocol !== 'file:')) {
                 const origin = loc.origin && loc.origin !== 'null' ? loc.origin : 'https://www.myfactoryspace.com';
+                if (seoSlug) {
+                    return `${origin}/property/${encodeURIComponent(seoSlug)}`;
+                }
                 const pathParts = loc.pathname.split('/');
                 pathParts.pop();
                 const basePath = pathParts.join('/');
@@ -48,13 +104,16 @@
                 return `${origin}${cleanBasePath}properties.html?id=${encodeURIComponent(propId)}`;
             }
         } catch (e) {}
-        // Default to official production URL so smartphone QR scans and WhatsApp links always route to live site
+        // Default to official production SEO URL so smartphone QR scans and WhatsApp links route to live site
+        if (seoSlug) {
+            return `https://www.myfactoryspace.com/property/${encodeURIComponent(seoSlug)}`;
+        }
         return `https://www.myfactoryspace.com/properties.html?id=${encodeURIComponent(propId)}`;
     }
 
     // Resolve direct share URL for a property
-    function getPropertyShareUrl(propId) {
-        return getPropertyPublicUrl(propId);
+    function getPropertyShareUrl(propIdOrObj, propObjOpt) {
+        return getPropertyPublicUrl(propIdOrObj, propObjOpt);
     }
 
     function extractFirstRoadName(roadStr) {
@@ -913,7 +972,7 @@
         }
 
         currentShareProp = prop;
-        currentShareUrl = getPropertyShareUrl(prop.id);
+        currentShareUrl = getPropertyShareUrl(prop.id, prop);
 
         // Determine whether modal is opened within admin Dashboard or public Mainpage
         const isDashboard = (options && options.isDashboard !== undefined)
@@ -1350,7 +1409,7 @@
                 const propTitle = currentBrochureProp.title || 'Industrial Property';
                 const propPrice = currentBrochureProp.price || 'P.O.A.';
                 const propLoc = currentBrochureProp.location || 'Selangor';
-                const publicUrl = getPropertyPublicUrl(currentBrochureProp.id);
+                const publicUrl = getPropertyPublicUrl(currentBrochureProp.id, currentBrochureProp);
 
                 const inquiryMsg = `Hi ${agentName}, I am inquiring about the property brochure for *${propTitle}* (${propPrice}) in ${propLoc}.\n\nListing details: ${publicUrl}\n\nPlease share more details and viewing appointment. Thank you!`;
 
@@ -1901,7 +1960,7 @@
         const cleanWhatsAppPhone = getAgentCleanWhatsAppPhone(agent);
 
         // Domain & Real Public URL for QR Code & direct agent WhatsApp inquiry
-        const publicUrl = getPropertyPublicUrl(prop.id);
+        const publicUrl = getPropertyPublicUrl(prop.id, prop);
         const domainText = window.location.host && !window.location.host.includes('localhost') && !window.location.host.includes('127.0.0.1')
             ? 'www.' + window.location.host.replace(/^www\./, '')
             : 'www.myfactoryspace.com';

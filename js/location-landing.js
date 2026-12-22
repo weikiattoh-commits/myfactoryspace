@@ -139,8 +139,8 @@
             heroImage: 'assets/images/drone_shahalam.jpg',
             suggestedDimensions: '1920 × 800 px (16:9 ratio, min 1200 × 630 px, max 5MB)',
             metaTitle: 'Shah Alam Industrial Properties, Factories & Warehouses | MyFactorySpace',
-            metaDescription: 'Explore top industrial factories and warehouses in Shah Alam. Premier clusters in Bukit Jelutong, Glenmarie, Section 15, 16, 22, and Kota Kemuning.',
-            seoSummary: 'Shah Alam is the undisputed industrial capital of Selangor and Malaysia’s foremost manufacturing and heavy distribution engine. Anchored by world-renowned industrial estates including Bukit Jelutong Industrial Park, HICOM Glenmarie, Temasya Industrial Park, Section 15, Section 16, Section 22 (Sekitar 26), and Kota Kemuning, Shah Alam provides unmatched expressway infrastructure via the New Klang Valley Expressway (NKVE), Guthrie Corridor Expressway (GCE), Federal Highway, and KESAS. Serving as the Malaysian operating base for global Fortune 500 manufacturers, automotive assemblers, and logistics operators.',
+            metaDescription: 'Explore top industrial factories and warehouses in Shah Alam. Premier clusters in i-Parc 2, Sekitar 26 (Seksyen 26 / Hicom), Ace Industrial Park, Tiong Nam, Glenmarie, Bukit Jelutong, Section 15, and Kota Kemuning.',
+            seoSummary: 'Shah Alam is the undisputed industrial capital of Selangor and Malaysia’s foremost manufacturing and heavy distribution engine. Anchored by world-renowned industrial estates including i-Parc 2 (Hicom Industrial Park, Seksyen 26), Sekitar 26 Business Park, Ace Industrial Park (Section 15), Tiong Nam Industrial Park, Bukit Jelutong Industrial Park, HICOM Glenmarie, Temasya Industrial Park, i-Parc 1, Hicom 27, and Kota Kemuning, Shah Alam provides unmatched expressway infrastructure via the New Klang Valley Expressway (NKVE), Guthrie Corridor Expressway (GCE), Federal Highway, LKSA, ELITE, and KESAS. Serving as the Malaysian operating base for global Fortune 500 manufacturers, automotive assemblers, and logistics operators.',
             stats: {
                 parks: '10+ Industrial Zones',
                 highways: 'NKVE, Federal, GCE',
@@ -166,16 +166,20 @@
                 }
             ],
             industrialParks: [
-                'Bukit Jelutong Industrial Park',
+                'i-Parc 2',
+                'Sekitar 26 Business Park',
+                'Ace Industrial Park',
+                'Tiong Nam Industrial Park',
                 'HICOM Glenmarie Industrial Park',
                 'Temasya Industrial Park',
+                'i-Parc 1',
+                'Hicom 27',
+                'Bukit Jelutong Industrial Park',
                 'Section 15 Industrial Estate',
                 'Section 16 Industrial Area',
-                'Section 22 Industrial Zone (Sekitar 26)',
                 'Section 23 Industrial Park',
                 'Kota Kemuning Industrial Park',
-                'Bukit Kemuning Industrial Area',
-                'i-Parc @ Bukit Jelutong'
+                'Bukit Kemuning Industrial Area'
             ],
             faqs: [
                 {
@@ -487,6 +491,31 @@
     window.cityMatches = cityMatches;
     window.getMergedCityParks = getMergedCityParks;
 
+    const DEDICATED_PARK_HUB_LINKS = {
+        'shah-alam': [
+            { label: 'i-Parc 2 @ Shah Alam', href: '/parks/i-parc-2-shah-alam' },
+            { label: 'Sekitar 26 Business Park', href: '/parks/sekitar-26-shah-alam' },
+            { label: 'Ace Industrial Park', href: '/parks/ace-industrial-park-shah-alam' },
+            { label: 'Tiong Nam Industrial Park', href: '/parks/tiong-nam-industrial-park-shah-alam' },
+            { label: 'Hicom-Glenmarie', href: '/parks/hicom-glenmarie-shah-alam' },
+            { label: 'Temasya Industrial Park', href: '/parks/temasya-industrial-park-shah-alam' },
+            { label: 'i-Parc 1 @ Shah Alam', href: '/parks/i-parc-1-shah-alam' },
+            { label: 'Hicom 27', href: '/parks/hicom-27-shah-alam' }
+        ],
+        'subang-jaya': [
+            { label: 'SIME UEP Industrial Park', href: '/parks/sime-uep-industrial-park-subang-jaya' },
+            { label: 'Subang Hi-Tech Park', href: '/parks/subang-hi-tech-industrial-park-subang-jaya' },
+            { label: 'Tiara Square Business Park', href: '/parks/tiara-square-business-park-subang-jaya' }
+        ],
+        'petaling-jaya': [
+            { label: 'PJ 51 Business Centre', href: '/parks/pj-51-business-centre-petaling-jaya' },
+            { label: 'Tiong Nam Industrial Park @ PJ', href: '/parks/tiong-nam-industrial-park-pj' }
+        ],
+        'klang': [
+            { label: 'Bandar Bukit Raja Industrial Park', href: '/parks/bandar-bukit-raja-industrial-park-klang' }
+        ]
+    };
+
     function renderIndustrialParksChips(parks) {
         const chipsContainer = document.getElementById('location-parks-chips');
         if (!chipsContainer) return;
@@ -510,6 +539,21 @@
             }
         } else {
             chipsContainer.innerHTML = '<p style="color: #64748b; font-size: 0.8rem; margin: 0;">No industrial parks registered for this area yet.</p>';
+        }
+
+        // Render dedicated crawlable SEO Park Hub links below filter chips
+        const cityKey = currentCityData && currentCityData.slug ? currentCityData.slug : '';
+        const hubLinks = DEDICATED_PARK_HUB_LINKS[cityKey] || [];
+        const existingHubRow = document.getElementById('location-park-hub-links');
+        if (existingHubRow) existingHubRow.remove();
+        if (hubLinks.length > 0 && chipsContainer.parentNode) {
+            const row = document.createElement('div');
+            row.id = 'location-park-hub-links';
+            row.className = 'park-hub-links-row';
+            row.innerHTML = `<span class="park-hub-links-label">Full Park Guides:</span>` + hubLinks.map(item =>
+                `<a href="${escapeHtml(item.href)}" class="park-hub-link-pill">${escapeHtml(item.label)} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.68rem" aria-hidden="true"></i></a>`
+            ).join('');
+            chipsContainer.parentNode.appendChild(row);
         }
     }
 

@@ -1,6 +1,11 @@
 {
   "cleanUrls": false,
   "rewrites": [
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" },
+    { "source": "/parks/:slug", "destination": "/api/park-page?slug=:slug" },
+    { "source": "/parks/:slug/", "destination": "/api/park-page?slug=:slug" },
+    { "source": "/property/:slug", "destination": "/api/property-page?slug=:slug" },
+    { "source": "/property/:slug/", "destination": "/api/property-page?slug=:slug" },
     { "source": "/favicon.ico", "destination": "/favicon.ico" },
     { "source": "/favicon.png", "destination": "/favicon.png" },
     { "source": "/favicon-48x48.png", "destination": "/assets/icons/favicon-48x48.png" },
