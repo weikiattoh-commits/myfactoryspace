@@ -497,7 +497,7 @@ async function handler(req, res) {
     </section>` : ''}`;
 
     const activeAllForFooter = properties.filter(isActiveStatus);
-    const footerParks = getFooterFeaturedParks(parks, activeAllForFooter, FOOTER_FEATURED_PARKS);
+    const footerParks = getFooterFeaturedParks(parks, activeAllForFooter, { strictLive: catalog.supabaseLoaded !== false });
 
     const html = renderSsrPage({
         title: metaTitle,

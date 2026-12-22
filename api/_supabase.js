@@ -518,6 +518,7 @@ async function loadCatalogData() {
 
     return {
         target,
+        supabaseLoaded: Boolean(Array.isArray(propsRaw) || Array.isArray(parksRaw)),
         properties,
         parks,
         agents,

@@ -84,13 +84,18 @@ function summarizePriceRange(listings) {
     };
 }
 
-function renderNotFoundPage(branding) {
+function renderNotFoundPage(branding, liveParks = []) {
+    const chipsSource = liveParks.length > 0
+        ? liveParks.slice(0, 12).map(p => ({ slug: p.slug, displayName: p.displayName }))
+        : PARK_PROFILES.slice(0, 6);
+    const featuredForFooter = liveParks.map(p => ({ label: p.displayName, href: `/parks/${p.slug}` }));
     return renderSsrPage({
         title: 'Industrial Park Directory | MyFactorySpace',
         description: 'Browse verified industrial parks, semi-detached factories, and Grade-A warehouses across Shah Alam, Subang Jaya, Petaling Jaya, and Klang.',
         canonicalUrl: `${SITE_ORIGIN}/properties.html`,
         robots: 'noindex, follow',
         branding,
+        featuredParks: featuredForFooter,
         bodyHtml: `
         <section class="location-hero" style="background-image:url('/assets/images/drone_shahalam.jpg')">
             <div class="location-hero-overlay"></div>
@@ -99,7 +104,7 @@ function renderNotFoundPage(branding) {
                     <div class="loc-hero-copy">
                         <div class="location-badge-pill"><i class="fa-solid fa-industry" aria-hidden="true"></i> <span>Klang Valley Industrial Directory</span></div>
                         <h1 class="location-hero-title">Industrial Park Not Found</h1>
-                        <p class="location-hero-tagline">The industrial park page you requested could not be found. Explore our flagship Klang Valley industrial hubs below.</p>
+                        <p class="location-hero-tagline">The industrial park page you requested is not currently listed. Explore our active Klang Valley industrial hubs below.</p>
                     </div>
                     <div class="loc-hero-actions">
                         <a href="/parks/i-parc-2-shah-alam" class="loc-hero-btn-primary"><span>Explore i-Parc 2</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
@@ -112,10 +117,10 @@ function renderNotFoundPage(branding) {
             <div class="container">
                 <div class="loc-parks-dock" style="margin-top:0">
                     <div class="loc-parks-dock-head">
-                        <h2 class="loc-parks-dock-title"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> <span>Flagship Industrial Parks</span></h2>
+                        <h2 class="loc-parks-dock-title"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> <span>Available Industrial Parks</span></h2>
                     </div>
                     <div class="parks-chip-grid">
-                        ${PARK_PROFILES.map(p => `<a href="/parks/${escapeHtml(p.slug)}" class="park-chip"><i class="fa-solid fa-map-pin" aria-hidden="true"></i><span>${escapeHtml(p.displayName)}</span></a>`).join('')}
+                        ${chipsSource.map(p => `<a href="/parks/${escapeHtml(p.slug)}" class="park-chip"><i class="fa-solid fa-map-pin" aria-hidden="true"></i><span>${escapeHtml(p.displayName)}</span></a>`).join('')}
                     </div>
                 </div>
             </div>
@@ -164,26 +169,21 @@ async function handler(req, res) {
 
     const reqSlug = extractSlugFromReq(req);
     const catalog = await loadCatalogData();
-    const { properties, parks, agents, branding } = catalog;
+    const { properties, parks, agents, branding, supabaseLoaded } = catalog;
     const dateInfo = getCurrentMonthYear();
     const activeAll = properties.filter(isActiveStatus);
-    const allDirectoryParks = discoverAllParkDirectoryEntries(parks, activeAll);
-    const footerParks = getFooterFeaturedParks(parks, activeAll, FOOTER_FEATURED_PARKS);
+    const dirOpts = { strictLive: supabaseLoaded !== false };
+    const allDirectoryParks = discoverAllParkDirectoryEntries(parks, activeAll, dirOpts);
+    const footerParks = getFooterFeaturedParks(parks, activeAll, dirOpts);
 
-    // 1. Match curated park profile / alias first, then any Supabase `parks` row or active-property park
+    // Match strictly against live parks directory (including aliases like /parks/iparc-2)
     let matchedEntry = null;
-    const curatedHit = findCuratedParkBySlug(reqSlug);
-    if (curatedHit) {
-        if (reqSlug && reqSlug !== curatedHit.slug) {
-            res.statusCode = 301;
-            res.setHeader('Location', `${SITE_ORIGIN}/parks/${curatedHit.slug}`);
-            res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
-            res.end();
-            return;
-        }
-        matchedEntry = allDirectoryParks.find(e => e.slug === curatedHit.slug) || null;
-    } else if (reqSlug) {
-        matchedEntry = allDirectoryParks.find(e => e.slug === reqSlug || e.rawSlug === reqSlug) || null;
+    if (reqSlug) {
+        matchedEntry = allDirectoryParks.find(e =>
+            e.slug === reqSlug ||
+            e.rawSlug === reqSlug ||
+            (Array.isArray(e.aliases) && e.aliases.includes(reqSlug))
+        ) || null;
         if (matchedEntry && matchedEntry.slug !== reqSlug) {
             res.statusCode = 301;
             res.setHeader('Location', `${SITE_ORIGIN}/parks/${matchedEntry.slug}`);
@@ -197,7 +197,7 @@ async function handler(req, res) {
         res.statusCode = 404;
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'public, s-maxage=120');
-        res.end(req.method === 'HEAD' ? '' : renderNotFoundPage(branding));
+        res.end(req.method === 'HEAD' ? '' : renderNotFoundPage(branding, allDirectoryParks));
         return;
     }
 
@@ -288,7 +288,7 @@ async function handler(req, res) {
         ];
 
     const relatedParks = allDirectoryParks
-        .filter(p => p.slug !== canonicalSlug && (p.curated || p.activeCount > 0))
+        .filter(p => p.slug !== canonicalSlug)
         .sort((a, b) => {
             const aSame = a.citySlug === citySlug ? 0 : 1;
             const bSame = b.citySlug === citySlug ? 0 : 1;

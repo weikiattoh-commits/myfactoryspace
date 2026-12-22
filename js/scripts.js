@@ -861,6 +861,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
                 });
                 parks = parksObj;
+                window.__liveParksFromSupabase = parksObj;
+                safeLocalStorageSet('industria_industrial_parks', parks);
+                needsPropertyRender = true;
+                needsFilterSync = true;
+            } else if (!isInsightsOnlyPage && Array.isArray(sbParks)) {
+                parks = {};
+                window.__liveParksFromSupabase = {};
                 safeLocalStorageSet('industria_industrial_parks', parks);
                 needsPropertyRender = true;
                 needsFilterSync = true;
@@ -881,6 +888,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (typeof populateCityParkDropdowns === 'function') populateCityParkDropdowns();
             }
             if (needsPropertyRender) {
+                if (typeof syncDynamicFooterParkLinks === 'function') syncDynamicFooterParkLinks(properties, parks, true);
                 if (typeof renderProperties === 'function') renderProperties();
                 if (typeof renderLocationPage === 'function') renderLocationPage();
                 if (typeof populateLeadInterest === 'function') populateLeadInterest();
@@ -4757,10 +4765,13 @@ Could you please share more information and arrange a viewing appointment? Thank
         });
     };
 
-    function syncDynamicFooterParkLinks(propsList) {
+    function syncDynamicFooterParkLinks(propsList, parksObj, forceReplaceFromLive) {
         try {
             const container = document.querySelector('.footer-parks-list');
-            if (!container || !Array.isArray(propsList) || propsList.length === 0) return;
+            if (!container) return;
+
+            const isLive = Boolean(forceReplaceFromLive || window.__liveParksFromSupabase !== undefined);
+            if (!isLive && (!Array.isArray(propsList) || propsList.length === 0)) return;
 
             const slugifyPart = (text) => String(text || '')
                 .toLowerCase()
@@ -4776,65 +4787,107 @@ Could you please share more information and arrange a viewing appointment? Thank
                 .replace(/indisutrial/g, 'industrial')
                 .replace(/[^a-z0-9]+/g, '');
 
-            // Remove previously appended dynamic links before recalculating from latest live list
-            container.querySelectorAll('a[data-dynamic-park-link="true"]').forEach(el => el.remove());
-
-            const existingAnchors = Array.from(container.querySelectorAll('a'));
-            const existingKeys = new Set();
-            const existingHrefs = new Set();
-            existingAnchors.forEach(a => {
-                const href = (a.getAttribute('href') || '').trim().toLowerCase();
-                if (href) existingHrefs.add(href);
-                const labelKey = normKey(a.textContent || '');
-                if (labelKey) existingKeys.add(labelKey);
-                const slugPart = href.replace(/^\/parks\//, '');
-                if (slugPart) existingKeys.add(normKey(slugPart));
-            });
-
-            const addedSlugs = new Set();
-            propsList.forEach(p => {
-                if (!p || !p.park) return;
-                const st = String(p.status || 'Active').trim().toLowerCase();
-                if (st && st !== 'active' && st !== 'available' && st !== 'for sale' && st !== 'for rent') return;
-
-                const rawPark = String(p.park).trim();
-                const city = String(p.location || 'Selangor').trim();
-                if (rawPark.length < 2) return;
-
-                const pKey = normKey(rawPark);
-                // Skip if already represented by any existing static flagship link
-                for (const ek of existingKeys) {
-                    if (ek === pKey || (pKey.length >= 5 && ek.includes(pKey)) || (ek.length >= 5 && pKey.includes(ek))) {
-                        // Guard numbered parks like iparc1 vs iparc2
-                        const n1 = (pKey.match(/\d+/g) || []).join(',');
-                        const n2 = (ek.match(/\d+/g) || []).join(',');
-                        if (!n1 || !n2 || n1 === n2) return;
-                    }
+            // Map known curated names to exact canonical slugs
+            const curatedSlugFor = (rawName, rawCity) => {
+                const k = normKey(rawName);
+                const c = normKey(rawCity);
+                if (k.includes('iparc2')) return 'i-parc-2-shah-alam';
+                if (k.includes('iparc1')) return 'i-parc-1-shah-alam';
+                if (k.includes('sekitar26')) return 'sekitar-26-shah-alam';
+                if (k.includes('aceindustrial')) return 'ace-industrial-park-shah-alam';
+                if (k.includes('tiongnam')) {
+                    return (k.includes('pj') || k.includes('petaling') || c.includes('petaling'))
+                        ? 'tiong-nam-industrial-park-pj'
+                        : 'tiong-nam-industrial-park-shah-alam';
                 }
+                if (k.includes('glenmarie')) return 'hicom-glenmarie-shah-alam';
+                if (k.includes('temasya')) return 'temasya-industrial-park-shah-alam';
+                if (k.includes('hicom27') || k.includes('seksyen27')) return 'hicom-27-shah-alam';
+                if (k.includes('simeuep') || k.includes('uepindustrial')) return 'sime-uep-industrial-park-subang-jaya';
+                if (k.includes('subanghitech')) return 'subang-hi-tech-industrial-park-subang-jaya';
+                if (k.includes('tiarasquare')) return 'tiara-square-business-park-subang-jaya';
+                if (k.includes('pj51') || k.includes('seksyen51') || k.includes('section51')) return 'pj-51-business-centre-petaling-jaya';
+                if (k.includes('bukitraja')) return 'bandar-bukit-raja-industrial-park-klang';
+                const base = slugifyPart(rawName);
+                const cSlug = slugifyPart(rawCity);
+                return (cSlug && !base.includes(cSlug)) ? `${base}-${cSlug}` : base;
+            };
 
-                const base = slugifyPart(rawPark);
-                const cSlug = slugifyPart(city);
-                const slug = (cSlug && !base.includes(cSlug)) ? `${base}-${cSlug}` : base;
-                if (!slug || addedSlugs.has(slug)) return;
-                const href = `/parks/${slug}`;
-                if (existingHrefs.has(href.toLowerCase())) return;
+            const hiddenKeys = new Set();
+            const activeParksSource = (window.__liveParksFromSupabase !== undefined) ? window.__liveParksFromSupabase : parksObj;
+            if (activeParksSource && typeof activeParksSource === 'object') {
+                Object.keys(activeParksSource).forEach(cityKey => {
+                    const list = activeParksSource[cityKey];
+                    if (!Array.isArray(list)) return;
+                    list.forEach(pk => {
+                        if (pk && typeof pk === 'object' && pk.hidden === true && pk.name) {
+                            hiddenKeys.add(normKey(pk.name));
+                        }
+                    });
+                });
+            }
 
-                addedSlugs.add(slug);
-                const label = (city && !rawPark.toLowerCase().includes(city.toLowerCase()))
-                    ? `${rawPark} @ ${city}`
-                    : rawPark;
-                const a = document.createElement('a');
-                a.href = href;
-                a.textContent = label;
-                a.setAttribute('data-dynamic-park-link', 'true');
-                container.appendChild(a);
+            const entriesBySlug = new Map();
+            const addEntry = (rawPark, rawCity, hasActiveProp) => {
+                const cleanName = String(rawPark || '').trim();
+                const cleanCity = String(rawCity || 'Selangor').trim();
+                if (cleanName.length < 2) return;
+                if (hiddenKeys.has(normKey(cleanName))) return;
+                const slug = curatedSlugFor(cleanName, cleanCity);
+                if (!slug) return;
+                if (entriesBySlug.has(slug)) {
+                    if (hasActiveProp) entriesBySlug.get(slug).hasActive = true;
+                    return;
+                }
+                const label = slug === 'i-parc-2-shah-alam'
+                    ? 'i-Parc 2 @ Shah Alam'
+                    : ((cleanName.toLowerCase().includes(cleanCity.toLowerCase()) || cleanName.length > 22)
+                        ? cleanName
+                        : `${cleanName} @ ${cleanCity}`);
+                entriesBySlug.set(slug, { slug, label, hasActive: !!hasActiveProp });
+            };
+
+            // 1. Live Active properties' parks
+            if (Array.isArray(propsList)) {
+                propsList.forEach(p => {
+                    if (!p || !p.park) return;
+                    const st = String(p.status || 'Active').trim().toLowerCase();
+                    if (st && st !== 'active' && st !== 'available' && st !== 'for sale' && st !== 'for rent') return;
+                    addEntry(p.park, p.location || 'Selangor', true);
+                });
+            }
+
+            // 2. Non-hidden parks in Dashboard > Parks
+            if (activeParksSource && typeof activeParksSource === 'object') {
+                Object.keys(activeParksSource).forEach(cityKey => {
+                    const list = activeParksSource[cityKey];
+                    if (!Array.isArray(list)) return;
+                    list.forEach(pk => {
+                        const pName = typeof pk === 'string' ? pk : (pk && pk.name ? pk.name : '');
+                        const isHidden = typeof pk === 'object' && pk && pk.hidden === true;
+                        if (pName && !isHidden) addEntry(pName, cityKey, false);
+                    });
+                });
+            }
+
+            if (entriesBySlug.size === 0) return;
+
+            const sorted = Array.from(entriesBySlug.values()).sort((a, b) => {
+                if (a.slug === 'i-parc-2-shah-alam') return -1;
+                if (b.slug === 'i-parc-2-shah-alam') return 1;
+                if (a.hasActive !== b.hasActive) return a.hasActive ? -1 : 1;
+                return a.label.localeCompare(b.label);
             });
+
+            container.innerHTML = sorted.map(item =>
+                `<a href="/parks/${encodeURIComponent(item.slug)}">${escapeHtml(item.label)}</a>`
+            ).join('');
         } catch (_) {}
     }
 
     function renderProperties(renderOpts = {}) {
         updateCityBadges();
-        syncDynamicFooterParkLinks(properties);
+        syncDynamicFooterParkLinks(properties, parks, false);
         const storedAgentsList = (Array.isArray(window.__liveAgents) && window.__liveAgents.length > 0)
             ? window.__liveAgents
             : safeJsonParse('industria_agents', []);

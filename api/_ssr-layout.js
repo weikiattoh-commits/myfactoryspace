@@ -24,10 +24,6 @@ const FOOTER_FEATURED_PARKS = [
     { label: 'Sekitar 26 Business Park', href: '/parks/sekitar-26-shah-alam' },
     { label: 'Ace Industrial Park', href: '/parks/ace-industrial-park-shah-alam' },
     { label: 'Tiong Nam Industrial Park', href: '/parks/tiong-nam-industrial-park-shah-alam' },
-    { label: 'Hicom-Glenmarie', href: '/parks/hicom-glenmarie-shah-alam' },
-    { label: 'Temasya Industrial Park', href: '/parks/temasya-industrial-park-shah-alam' },
-    { label: 'i-Parc 1 @ Shah Alam', href: '/parks/i-parc-1-shah-alam' },
-    { label: 'Hicom 27', href: '/parks/hicom-27-shah-alam' },
     { label: 'SIME UEP Subang Jaya', href: '/parks/sime-uep-industrial-park-subang-jaya' },
     { label: 'Subang Hi-Tech Park', href: '/parks/subang-hi-tech-industrial-park-subang-jaya' },
     { label: 'Tiara Square Business Park', href: '/parks/tiara-square-business-park-subang-jaya' },
@@ -1010,7 +1006,7 @@ function renderSsrPage(opts) {
         bodyHtml,
         whatsappUrl = 'https://wa.me/60163117162'
     } = opts;
-    const footerParksToRender = Array.isArray(featuredParks) && featuredParks.length > 0
+    const footerParksToRender = Array.isArray(featuredParks)
         ? featuredParks
         : FOOTER_FEATURED_PARKS;
 
@@ -1237,12 +1233,13 @@ ${buildStandardEditorialCss()}</style>
                 </div>
             </div>
 
+            ${footerParksToRender.length > 0 ? `
             <div class="footer-parks-bar" aria-label="Popular Industrial Parks">
                 <h4>Featured Klang Valley Industrial Parks</h4>
                 <div class="footer-parks-list">
                     ${footerParksToRender.map(p => `<a href="${escapeHtml(p.href)}">${escapeHtml(p.label)}</a>`).join('')}
                 </div>
-            </div>
+            </div>` : ''}
 
             <div class="footer-bottom">
                 ${escapeHtml(copyrightText)}

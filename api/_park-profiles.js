@@ -837,131 +837,124 @@ function buildDynamicDisplayName(name, city) {
 }
 
 /**
- * Unified Park Directory Discovery:
- * Merges (1) curated PARK_PROFILES, (2) non-hidden Supabase `parks` table rows,
- * and (3) any park names found on Active Supabase `properties` (respecting hidden flags).
+ * Unified Live Park Directory Discovery:
+ * Strictly driven by live Supabase `parks` (non-hidden) + Active `properties.park`.
+ * Curated `PARK_PROFILES` serve purely as an SEO enrichment layer (specs, FAQs, BM copy,
+ * canonical slugs) — deleted/removed parks NEVER ghost-appear in footer, nearby docks,
+ * /parks/:slug, or /sitemap.xml.
+ *
+ * If Supabase is temporarily unreachable (`strictLive === false`), falls back to `PARK_PROFILES`
+ * so crawlers never hit empty 500s during transient network outages.
  */
-function discoverAllParkDirectoryEntries(parks, activeProperties) {
+function discoverAllParkDirectoryEntries(parks, activeProperties, opts = {}) {
     const safeParks = Array.isArray(parks) ? parks : [];
     const safeProps = Array.isArray(activeProperties) ? activeProperties : [];
-    const hiddenParks = safeParks.filter(pk => pk && pk.hidden && pk.name);
-    const isExplicitlyHidden = (name) => hiddenParks.some(h => parksMatchLoose(h.name, name));
+    const strictLive = opts.strictLive !== false;
 
-    const entriesBySlug = new Map();
-
-    // 1. Curated flagship parks first
-    for (const profile of PARK_PROFILES) {
-        const dbPark = safeParks.find(pk => pk && !pk.hidden && parksMatchLoose(pk.name, profile.name)) || null;
-        const matchedListings = safeProps.filter(p => propertyBelongsToPark(p, profile.name, profile));
-        entriesBySlug.set(profile.slug, {
+    // Transient outage fallback ONLY when Supabase failed to respond at all
+    if (!strictLive && safeParks.length === 0 && safeProps.length === 0) {
+        return PARK_PROFILES.map(profile => ({
             slug: profile.slug,
             rawSlug: slugify(profile.name),
+            aliases: profile.aliases || [],
             name: profile.name,
             displayName: profile.displayName,
-            shortLabel: profile.name.length <= 26 && profile.displayName.length > 30 ? profile.name : profile.displayName.replace(/\s*@\s*Glenmarie,\s*Shah Alam/i, ''),
+            shortLabel: profile.displayName,
             city: profile.city,
             citySlug: profile.citySlug,
             section: profile.section,
             curated: true,
             profile,
-            dbPark,
+            dbPark: null,
+            activeListings: [],
+            activeCount: 0,
+            hasRichData: true
+        }));
+    }
+
+    const hiddenParks = safeParks.filter(pk => pk && pk.hidden && pk.name);
+    const isExplicitlyHidden = (name) => hiddenParks.some(h => parksMatchLoose(h.name, name));
+
+    const entriesBySlug = new Map();
+
+    function upsertLiveEntry(rawName, rawCity, dbParkObj, propSection) {
+        const cleanName = String(rawName || '').trim();
+        if (!cleanName || cleanName.length < 2) return;
+        if (isExplicitlyHidden(cleanName)) return;
+
+        const cleanCity = String(rawCity || (dbParkObj && dbParkObj.city) || 'Selangor').trim();
+        const profile = findCuratedParkByName(cleanName, cleanCity);
+        const slug = profile ? profile.slug : getCanonicalParkSlug(cleanName, cleanCity);
+        if (!slug) return;
+
+        if (entriesBySlug.has(slug)) {
+            const existing = entriesBySlug.get(slug);
+            if (dbParkObj && !existing.dbPark) existing.dbPark = dbParkObj;
+            return;
+        }
+
+        const effectiveName = profile ? profile.name : cleanName;
+        const matchedListings = safeProps.filter(p => propertyBelongsToPark(p, effectiveName, profile));
+        const hasRichRemarks = Boolean(dbParkObj && dbParkObj.remarks && dbParkObj.remarks.length >= 60);
+        const displayName = profile ? profile.displayName : buildDynamicDisplayName(cleanName, cleanCity);
+        const effectiveCity = profile ? profile.city : cleanCity;
+        const effectiveCitySlug = profile ? profile.citySlug : (slugify(effectiveCity) || 'shah-alam');
+        const effectiveSection = (profile && profile.section) || (dbParkObj && dbParkObj.section) || propSection || effectiveCity;
+
+        entriesBySlug.set(slug, {
+            slug,
+            rawSlug: slugify(effectiveName),
+            aliases: (profile && Array.isArray(profile.aliases)) ? profile.aliases : [],
+            name: effectiveName,
+            displayName,
+            shortLabel: cleanName.length <= 28 ? cleanName : displayName,
+            city: effectiveCity,
+            citySlug: effectiveCitySlug,
+            section: effectiveSection,
+            curated: Boolean(profile),
+            profile: profile || null,
+            dbPark: dbParkObj || null,
             activeListings: matchedListings,
             activeCount: matchedListings.length,
-            hasRichData: true
+            hasRichData: Boolean(profile || matchedListings.length > 0 || hasRichRemarks)
         });
+    }
+
+    // 1. Live Active properties' parks first (highest priority, guarantees active inventory always appears)
+    for (const prop of safeProps) {
+        if (!prop || !prop.park) continue;
+        upsertLiveEntry(prop.park, prop.location, null, prop.section || '');
     }
 
     // 2. Non-hidden parks registered in Dashboard > Manage Parks
     for (const pk of safeParks) {
         if (!pk || pk.hidden || !pk.name) continue;
-        if (findCuratedParkByName(pk.name, pk.city)) continue;
-        const city = pk.city || 'Selangor';
-        const slug = getCanonicalParkSlug(pk.name, city);
-        if (!slug || entriesBySlug.has(slug)) continue;
-        const matchedListings = safeProps.filter(p => propertyBelongsToPark(p, pk.name, null));
-        const hasRichRemarks = Boolean(pk.remarks && pk.remarks.length >= 60);
-        entriesBySlug.set(slug, {
-            slug,
-            rawSlug: slugify(pk.name),
-            name: pk.name,
-            displayName: buildDynamicDisplayName(pk.name, city),
-            shortLabel: buildDynamicDisplayName(pk.name, city),
-            city,
-            citySlug: slugify(city) || 'shah-alam',
-            section: pk.section || city,
-            curated: false,
-            profile: null,
-            dbPark: pk,
-            activeListings: matchedListings,
-            activeCount: matchedListings.length,
-            hasRichData: matchedListings.length > 0 || hasRichRemarks
-        });
+        upsertLiveEntry(pk.name, pk.city, pk, pk.section || '');
     }
 
-    // 3. Auto-discovered parks directly from Active properties' `park` field
-    for (const prop of safeProps) {
-        const rawPark = String((prop && prop.park) || '').trim();
-        if (!rawPark || rawPark.length < 2) continue;
-        if (isExplicitlyHidden(rawPark)) continue;
-        const city = String(prop.location || 'Selangor').trim();
-        if (findCuratedParkByName(rawPark, city)) continue;
-
-        // Check if already matched by an existing dynamic entry
-        let alreadyExists = false;
-        for (const existing of entriesBySlug.values()) {
-            if (parksMatchLoose(existing.name, rawPark)) {
-                alreadyExists = true;
-                break;
-            }
-        }
-        if (alreadyExists) continue;
-
-        const slug = getCanonicalParkSlug(rawPark, city);
-        if (!slug || entriesBySlug.has(slug)) continue;
-
-        const matchedListings = safeProps.filter(p => propertyBelongsToPark(p, rawPark, null));
-        entriesBySlug.set(slug, {
-            slug,
-            rawSlug: slugify(rawPark),
-            name: rawPark,
-            displayName: buildDynamicDisplayName(rawPark, city),
-            shortLabel: buildDynamicDisplayName(rawPark, city),
-            city,
-            citySlug: slugify(city) || 'shah-alam',
-            section: prop.section || city,
-            curated: false,
-            profile: null,
-            dbPark: null,
-            activeListings: matchedListings,
-            activeCount: matchedListings.length,
-            hasRichData: matchedListings.length > 0
-        });
-    }
-
-    return Array.from(entriesBySlug.values());
+    return Array.from(entriesBySlug.values()).sort((a, b) => {
+        // Prioritize i-Parc 2 first if present, then parks with active units, then alphabetical
+        if (a.slug === 'i-parc-2-shah-alam') return -1;
+        if (b.slug === 'i-parc-2-shah-alam') return 1;
+        if ((b.activeCount > 0) !== (a.activeCount > 0)) return b.activeCount - a.activeCount;
+        return a.displayName.localeCompare(b.displayName);
+    });
 }
 
 /**
- * Returns footer featured parks list: curated flagship parks + any active newly added parks.
+ * Returns footer featured parks list strictly from live Supabase parks & active properties.
  */
-function getFooterFeaturedParks(parks, activeProperties, baseFooterParks) {
-    const entries = discoverAllParkDirectoryEntries(parks, activeProperties);
-    const out = Array.isArray(baseFooterParks) ? baseFooterParks.map(p => ({ ...p })) : [];
-    const seenHrefs = new Set(out.map(p => p.href));
-
-    for (const entry of entries) {
-        if (entry.curated) continue;
-        if (entry.activeCount <= 0) continue;
-        const href = `/parks/${entry.slug}`;
-        if (seenHrefs.has(href)) continue;
-        seenHrefs.add(href);
-        out.push({
-            label: entry.displayName,
-            href,
-            citySlug: entry.citySlug
-        });
-    }
-    return out;
+function getFooterFeaturedParks(parks, activeProperties, opts = {}) {
+    const entries = discoverAllParkDirectoryEntries(parks, activeProperties, opts);
+    return entries.map(entry => ({
+        label: entry.slug === 'i-parc-2-shah-alam'
+            ? 'i-Parc 2 @ Shah Alam'
+            : (entry.name.toLowerCase().includes(entry.city.toLowerCase()) || entry.name.length > 22
+                ? entry.name
+                : entry.displayName),
+        href: `/parks/${entry.slug}`,
+        citySlug: entry.citySlug
+    }));
 }
 
 module.exports = {

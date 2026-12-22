@@ -123,8 +123,12 @@ async function handler(req, res) {
         });
     }
 
-    // 3 & 4. All Indexable Industrial Park SEO Hubs (Curated + Supabase `parks` + Auto-discovered from Active `properties`)
-    const directoryParks = discoverAllParkDirectoryEntries(catalog.parks || [], activeProperties);
+    // 3 & 4. All Indexable Industrial Park SEO Hubs (Strictly driven by live Supabase `parks` + Active `properties`)
+    const directoryParks = discoverAllParkDirectoryEntries(
+        catalog.parks || [],
+        activeProperties,
+        { strictLive: catalog.supabaseLoaded === true }
+    );
     for (const entry of directoryParks) {
         if (!entry.hasRichData) continue;
 
