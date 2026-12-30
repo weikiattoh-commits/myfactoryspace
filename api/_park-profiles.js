@@ -568,25 +568,27 @@ const PARK_PROFILES = [
     },
     {
         slug: 'tiara-square-business-park-subang-jaya',
-        aliases: ['tiara-square', 'tiara-square-business-park'],
+        aliases: ['tiara-square', 'tiara-square-business-park', 'tiara-square-business-centre'],
         name: 'Tiara Square Business Park',
         displayName: 'Tiara Square Business Park @ SIME UEP, Subang Jaya',
-        altNames: ['Tiara Square USJ', 'Tiara Square Subang Jaya'],
+        altNames: ['Tiara Square Business Centre', 'Tiara Square USJ', 'Tiara Square Subang Jaya'],
         city: 'Subang Jaya',
         citySlug: 'subang-jaya',
-        section: 'SIME UEP / USJ',
+        section: 'USJ',
         state: 'Selangor',
         heroImage: '/assets/images/drone_subang.jpg',
         tagline: 'Freehold Commercial-Industrial Shoplots, Offices & Showrooms in SIME UEP Subang Jaya',
         metaTitleTemplate: 'Tiara Square Business Park Subang Jaya — Shoplot & Office For Rent & Sale ({MONTH_YEAR}) | MyFactorySpace',
         metaDescTemplate: 'Find Freehold commercial-industrial shoplots, offices, and trade outlets at Tiara Square Business Park, SIME UEP Subang Jaya. Minutes to KESAS & ELITE. {PRICE_SNIPPET}',
-        summary: 'Tiara Square Business Park sits within the thriving SIME UEP Industrial Park belt in Subang Jaya, offering practical Freehold commercial-industrial shoplots, corporate offices, and e-commerce trade outlets directly supporting surrounding factories and logistics hubs.',
-        bmSummary: 'Kedai pejabat dan ruang perniagaan pegangan bebas (Freehold) di Tiara Square Business Park, SIME UEP Subang Jaya.',
+        summary: 'Tiara Square Business Park (also known as Tiara Square Business Centre) sits within the thriving SIME UEP Industrial Park belt in Subang Jaya, developed by Titijaya Land Bhd. It offers practical Freehold commercial-industrial shoplots, corporate offices, and e-commerce trade outlets directly supporting surrounding factories and logistics hubs.',
+        bmSummary: 'Kedai pejabat dan ruang perniagaan pegangan bebas (Freehold) oleh Titijaya Land Bhd di Tiara Square Business Park, SIME UEP Subang Jaya dengan akses pantas ke KESAS dan ELITE.',
         facts: {
+            developer: 'Titijaya Land Bhd',
             tenure: 'Freehold (Pegangan Bebas)',
             propertyType: 'Commercial-Industrial Shoplot, Office & Showroom',
             landArea: '1,540 – 3,000+ sq ft',
-            builtUp: '1,386 – 4,500+ sq ft'
+            builtUp: '1,386 – 4,500+ sq ft',
+            roadWidth: '66-ft Wide Access Roads'
         },
         highways: [
             'KESAS Highway — 3 mins',
@@ -598,8 +600,9 @@ const PARK_PROFILES = [
             'Showrooms & Trade Outlets'
         ],
         highlights: [
-            'Strategic Freehold commercial hub surrounded by SIME UEP factories and USJ townships.',
-            'High practical value for SME offices, trading showrooms, and light storage.'
+            'Strategic Freehold commercial hub by Titijaya Land Bhd surrounded by SIME UEP factories and USJ townships.',
+            'High practical value for SME offices, trading showrooms, and light storage.',
+            'Minutes to KESAS, ELITE, and Federal Highway with established Subang Jaya workforce access.'
         ],
         faqs: [
             {
@@ -607,7 +610,106 @@ const PARK_PROFILES = [
                 a: 'Tiara Square hosts SME corporate offices, industrial supplier showrooms, logistics branches, and e-commerce fulfilment outfits serving Subang Jaya and Shah Alam.'
             }
         ],
-        matchKeywords: ['tiara square']
+        matchKeywords: ['tiara square', 'tiara square business centre']
+    },
+    {
+        slug: 'prestij-16-subang-jaya',
+        aliases: ['prestij-16', 'prestij-16-sime-uep'],
+        name: 'Prestij 16',
+        displayName: 'Prestij 16 @ SIME UEP, Subang Jaya',
+        altNames: ['Prestij 16 SIME UEP', 'Prestij 16 Jalan TP 5A'],
+        city: 'Subang Jaya',
+        citySlug: 'subang-jaya',
+        section: 'USJ',
+        state: 'Selangor',
+        heroImage: '/assets/images/drone_subang.jpg',
+        tagline: 'Freehold Semi-Detached Corporate Factories by Binastra Corporation Bhd in SIME UEP Subang Jaya',
+        metaTitleTemplate: 'Prestij 16 @ SIME UEP Subang Jaya — Semi-D Factory For Sale & Rent ({MONTH_YEAR}) | MyFactorySpace',
+        metaDescTemplate: 'Verified Prestij 16 Freehold semi-detached factories by Binastra Corporation Bhd along Jalan TP 5A, SIME UEP Subang Jaya. Minutes to KESAS & ELITE. {PRICE_SNIPPET}',
+        summary: 'Prestij 16 is an exclusive Freehold semi-detached corporate factory enclave developed by Binastra Corporation Bhd along Jalan TP 5A inside SIME UEP Industrial Park, Subang Jaya. Designed for corporate headquarters, precision assembly, and warehousing, it offers modern frontage with direct access to KESAS and ELITE.',
+        bmSummary: 'Senarai terkini kilang berkembar (Semi-D) pegangan bebas (Freehold) oleh Binastra Corporation Bhd di Prestij 16, SIME UEP Industrial Park, Subang Jaya dengan akses pantas ke KESAS dan ELITE.',
+        facts: {
+            developer: 'Binastra Corporation Bhd',
+            tenure: 'Freehold (Pegangan Bebas)',
+            propertyType: 'Semi-Detached Corporate Factory',
+            landArea: '9,420+ sq ft',
+            builtUp: '7,000+ sq ft',
+            powerSupply: '150 Amp, 3-Phase',
+            roadAddress: 'Jalan TP 5A'
+        },
+        highways: [
+            'KESAS Highway — 2 mins',
+            'ELITE Expressway — 4 mins',
+            'Federal Highway & LDP — 6 mins'
+        ],
+        suitableFor: [
+            'Corporate Headquarters & Showrooms',
+            'Warehousing & Distribution',
+            'Light Production & Assembly',
+            'E-Commerce & Fulfilment'
+        ],
+        highlights: [
+            'Freehold semi-detached corporate factory enclave developed by Binastra Corporation Bhd.',
+            'Located along Jalan TP 5A with 150 Amp 3-phase power and practical loading frontage.',
+            'Minutes to KESAS Highway, ELITE Expressway, Federal Highway, and LDP.'
+        ],
+        faqs: [
+            {
+                q: 'Who is the developer of Prestij 16 in SIME UEP Subang Jaya?',
+                a: 'Prestij 16 is developed by Binastra Corporation Bhd along Jalan TP 5A within SIME UEP Industrial Park, Subang Jaya.'
+            }
+        ],
+        matchKeywords: ['prestij 16']
+    },
+    {
+        slug: 'tangkas-arena-subang-jaya',
+        aliases: ['tangkas-arena', 'tangkas-arena-sime-uep'],
+        name: 'Tangkas Arena',
+        displayName: 'Tangkas Arena @ SIME UEP, Subang Jaya',
+        altNames: ['Tangkas Arena SIME UEP', 'Tangkas Arena Jalan TP 3'],
+        city: 'Subang Jaya',
+        citySlug: 'subang-jaya',
+        section: 'USJ',
+        state: 'Selangor',
+        heroImage: '/assets/images/drone_subang.jpg',
+        tagline: 'Freehold Semi-Detached Corporate Factories by Mudahjuta Industries Sdn Bhd in SIME UEP Subang Jaya',
+        metaTitleTemplate: 'Tangkas Arena @ SIME UEP Subang Jaya — Semi-D Factory For Sale & Rent ({MONTH_YEAR}) | MyFactorySpace',
+        metaDescTemplate: 'Verified Tangkas Arena Freehold semi-detached factories by Mudahjuta Industries Sdn Bhd along Jalan TP 3, SIME UEP Subang Jaya. 150A power & cargo lift. {PRICE_SNIPPET}',
+        summary: 'Tangkas Arena is a Freehold semi-detached industrial development by Mudahjuta Industries Sdn Bhd located along Jalan TP 3 inside SIME UEP Industrial Park, Subang Jaya. Featuring functional multi-storey factory layouts, 150 Amp 3-phase power, and cargo lift access, it serves SME headquarters, distribution, and light manufacturing operators.',
+        bmSummary: 'Senarai terkini kilang berkembar (Semi-D) pegangan bebas (Freehold) oleh Mudahjuta Industries Sdn Bhd di Tangkas Arena, SIME UEP Industrial Park, Subang Jaya dengan bekalan kuasa 150 Amp dan lif kargo.',
+        facts: {
+            developer: 'Mudahjuta Industries Sdn Bhd',
+            tenure: 'Freehold (Pegangan Bebas)',
+            propertyType: 'Semi-Detached Factory',
+            landArea: '6,000+ sq ft',
+            builtUp: '9,600+ sq ft',
+            powerSupply: '150 Amp, 3-Phase',
+            lift: 'Cargo / Service Lift',
+            roadAddress: 'Jalan TP 3'
+        },
+        highways: [
+            'KESAS Highway — 2 mins',
+            'ELITE Expressway — 4 mins',
+            'Federal Highway & LDP — 6 mins'
+        ],
+        suitableFor: [
+            'Corporate Headquarters & Showrooms',
+            'Warehousing & Distribution',
+            'Light Production & Assembly',
+            'E-Commerce & Fulfilment'
+        ],
+        highlights: [
+            'Freehold semi-detached factory enclave developed by Mudahjuta Industries Sdn Bhd.',
+            'Equipped with 150 Amp 3-phase power supply and built-in cargo/service lift along Jalan TP 3.',
+            'Minutes to KESAS Highway, ELITE Expressway, Federal Highway, and LDP.'
+        ],
+        faqs: [
+            {
+                q: 'Who is the developer of Tangkas Arena in SIME UEP Subang Jaya?',
+                a: 'Tangkas Arena is developed by Mudahjuta Industries Sdn Bhd along Jalan TP 3 within SIME UEP Industrial Park, Subang Jaya.'
+            }
+        ],
+        matchKeywords: ['tangkas arena']
     },
     {
         slug: 'pj-51-business-centre-petaling-jaya',

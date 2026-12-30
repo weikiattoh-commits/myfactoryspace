@@ -800,20 +800,21 @@ async function handler(req, res) {
                             return `<p>${escapeHtml(altBits.join(' '))}</p>`;
                         })()}
                         ${(() => {
-                            if (!activeAltParkName) {
-                                return profile && Array.isArray(profile.highlights) && profile.highlights.length
-                                    ? `<ul class="ssr-highlights-list">${profile.highlights.map(h => `<li>${escapeHtml(h)}</li>`).join('')}</ul>`
-                                    : '';
+                            if (profile && Array.isArray(profile.highlights) && profile.highlights.length) {
+                                if (!activeAltParkName) {
+                                    return `<ul class="ssr-highlights-list">${profile.highlights.map(h => `<li>${escapeHtml(h)}</li>`).join('')}</ul>`;
+                                }
                             }
-                            const altHighlights = (altProfile && Array.isArray(altProfile.highlights) && altProfile.highlights.length)
+                            const targetName = activeAltParkName || parkName;
+                            const altHighlights = (activeAltParkName && altProfile && Array.isArray(altProfile.highlights) && altProfile.highlights.length)
                                 ? altProfile.highlights
                                 : [
-                                    `${facts.tenure ? `${facts.tenure} ` : ''}${facts.propertyType || 'industrial'} units located within ${parkName}, ${city}.`,
+                                    `${facts.tenure ? `${facts.tenure} ` : ''}${facts.propertyType || 'industrial'} units located within ${activeAltParkName ? `${parkName}, ` : ''}${city}.`,
                                     [
                                         facts.powerSupply ? `${facts.powerSupply} power supply` : '',
                                         facts.lift ? `Cargo/service lift (${facts.lift})` : '',
                                         facts.roadAddress ? `Direct access via ${facts.roadAddress}` : ''
-                                    ].filter(Boolean).join(' • ') || `Practical loading access and functional industrial layout at ${activeAltParkName}.`,
+                                    ].filter(Boolean).join(' • ') || `Practical loading access and functional industrial layout at ${targetName}.`,
                                     profile && Array.isArray(profile.highways) && profile.highways.length
                                         ? `Strategic connectivity via ${profile.highways.slice(0, 3).join(', ')}.`
                                         : `Minutes to major Klang Valley expressways serving ${city} and surrounding industrial hubs.`
@@ -821,14 +822,13 @@ async function handler(req, res) {
                             return `<ul class="ssr-highlights-list">${altHighlights.map(h => `<li>${escapeHtml(h)}</li>`).join('')}</ul>`;
                         })()}
                         ${(() => {
-                            if (!activeAltParkName) {
-                                return profile && profile.bmSummary
-                                    ? `<div class="ssr-bm-box"><strong>Ringkasan Bahasa Melayu (${escapeHtml(dateInfo.bm)}):</strong> ${escapeHtml(profile.bmSummary)}</div>`
-                                    : '';
+                            if (!activeAltParkName && profile && profile.bmSummary) {
+                                return `<div class="ssr-bm-box"><strong>Ringkasan Bahasa Melayu (${escapeHtml(dateInfo.bm)}):</strong> ${escapeHtml(profile.bmSummary)}</div>`;
                             }
-                            const bmText = (altProfile && altProfile.bmSummary)
+                            const targetName = activeAltParkName || parkName;
+                            const bmText = (activeAltParkName && altProfile && altProfile.bmSummary)
                                 ? altProfile.bmSummary
-                                : `Senarai terkini ${facts.propertyType ? facts.propertyType.toLowerCase() : 'hartanah industri'}${facts.tenure ? ` (${facts.tenure})` : ''} di ${activeAltParkName}, ${parkName}, ${city} untuk dijual dan disewa${priceSummary.summaryText ? ` (${priceSummary.summaryText})` : ''}.`;
+                                : `Senarai terkini ${facts.propertyType ? facts.propertyType.toLowerCase() : 'hartanah industri'}${facts.tenure ? ` (${facts.tenure})` : ''} di ${targetName}${activeAltParkName ? `, ${parkName}` : ''}, ${city} untuk dijual dan disewa${priceSummary.summaryText ? ` (${priceSummary.summaryText})` : ''}.`;
                             return `<div class="ssr-bm-box"><strong>Ringkasan Bahasa Melayu (${escapeHtml(dateInfo.bm)}):</strong> ${escapeHtml(bmText)}</div>`;
                         })()}
                         ${(() => {

@@ -4911,7 +4911,7 @@ Could you please share more information and arrange a viewing appointment? Thank
             const seenLabels = new Set();
             const sectionGroups = new Map();
             sorted.forEach(item => {
-                const sec = String(item.section || item.city || 'Other Areas').trim();
+                const sec = String(item.section || item.city || 'Other Areas').replace(/\s*\([^)]*\)/g, '').split('/')[0].trim() || 'Other Areas';
                 if (!sectionGroups.has(sec)) sectionGroups.set(sec, []);
                 const group = sectionGroups.get(sec);
                 const baseHref = `/parks/${encodeURIComponent(item.slug)}`;

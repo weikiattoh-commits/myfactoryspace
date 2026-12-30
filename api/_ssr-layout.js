@@ -1109,7 +1109,7 @@ function renderSsrPage(opts) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous">
-    <link rel="stylesheet" href="/css/styles.css?v=124">
+    <link rel="stylesheet" href="/css/styles.css?v=125">
     ${jsonLdBlock}
     <style>${buildBrandVarsCss(branding)}
 ${buildStandardEditorialCss()}</style>
@@ -1278,13 +1278,14 @@ ${buildStandardEditorialCss()}</style>
                 <h4>Featured Klang Valley Industrial Parks</h4>
                 <div class="footer-parks-list footer-parks-grouped">
                     ${(() => {
+                        const normSec = (raw) => String(raw || '').replace(/\s*\([^)]*\)/g, '').split('/')[0].trim() || 'Other Areas';
                         const groups = new Map();
                         for (const p of footerParksToRender) {
-                            const sec = String(p.section || '').trim() || 'Other Areas';
+                            const sec = normSec(p.section);
                             if (!groups.has(sec)) groups.set(sec, []);
                             groups.get(sec).push(p);
                         }
-                        return Array.from(groups.entries()).map(([sec, items]) => `
+                        return Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([sec, items]) => `
                         <div class="footer-park-section-row">
                             <span class="footer-park-section-label">${escapeHtml(sec)}</span>
                             <div class="footer-park-section-pills">
