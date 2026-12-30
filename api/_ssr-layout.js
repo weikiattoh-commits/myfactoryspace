@@ -567,10 +567,50 @@ section.loc-band.loc-band--tinted {
 }
 .ssr-suitable-pill i { color: var(--primary); font-size: 0.72rem; }
 
+.ssr-gallery-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
 .ssr-gallery-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.85rem;
+}
+.ssr-gallery-row[hidden] {
+    display: none;
+}
+.ssr-gallery-actions {
+    display: flex;
+    justify-content: center;
+    margin-top: 1.15rem;
+}
+.ssr-gallery-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.48rem;
+    min-block-size: 40px;
+    padding: 0.52rem 1.25rem;
+    border-radius: 9999px;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    color: var(--primary-dark);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+.ssr-gallery-toggle-btn:hover {
+    border-color: var(--primary);
+    background: var(--primary-light);
+    color: var(--primary-dark);
+    transform: translateY(-1px);
+}
+.ssr-gallery-toggle-btn i {
+    color: var(--primary);
+    font-size: 0.78rem;
 }
 .ssr-gallery-card {
     margin: 0;

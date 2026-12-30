@@ -225,12 +225,46 @@ async function handler(req, res) {
     const waMessage = `Hi ${specialist.name}, I'm interested in industrial factories/warehouses at ${displayName}. Please share available active & off-market units.`;
     const waUrl = buildWhatsAppUrl(specialist, waMessage);
 
+    const MAX_PHOTOS_PER_LISTING = 4;
+    const INITIAL_VISIBLE_GALLERY_ROWS = 4;
+    const GALLERY_ROWS_STEP = 4;
     const parkPhotos = [];
+    const parkPhotoSet = new Set();
+    const galleryRows = [];
+    const galleryPhotoSet = new Set();
     for (const item of parkListings) {
-        for (const img of item.images) {
-            if (!parkPhotos.includes(img)) parkPhotos.push(img);
+        const imgs = Array.isArray(item.images) ? item.images : [];
+        for (const img of imgs) {
+            if (!parkPhotoSet.has(img)) {
+                parkPhotoSet.add(img);
+                parkPhotos.push(img);
+            }
+        }
+        const rowImages = [];
+        for (const img of imgs) {
+            if (rowImages.length >= MAX_PHOTOS_PER_LISTING) break;
+            if (!galleryPhotoSet.has(img)) {
+                galleryPhotoSet.add(img);
+                rowImages.push(img);
+            }
+        }
+        if (rowImages.length > 0) {
+            galleryRows.push({
+                id: String(item.id || galleryRows.length),
+                title: String(item.title || displayName).trim(),
+                rowIndex: galleryRows.length,
+                images: rowImages
+            });
         }
     }
+    const ssrGalleryOffset = galleryRows.length > 1
+        ? Math.floor(Date.now() / 300000) % galleryRows.length
+        : 0;
+    const orderedGalleryRows = ssrGalleryOffset > 0
+        ? galleryRows.slice(ssrGalleryOffset).concat(galleryRows.slice(0, ssrGalleryOffset))
+        : galleryRows;
+    const totalGalleryPhotos = galleryRows.reduce((sum, r) => sum + r.images.length, 0);
+    const hasGallery = totalGalleryPhotos > 1;
     const heroBgImage = normalizeImageUrl((profile && profile.heroImage) || getHeroImageForCity(city));
     const ogLeadImage = parkPhotos[0] || heroBgImage;
 
@@ -422,20 +456,114 @@ async function handler(req, res) {
                ${sameCityAlternatives.map(p => renderStandardPropertyCardHtml(p, p.park || city, specialist)).join('')}
            </div>` : ''}`;
 
-    const gallerySectionHtml = parkPhotos.length > 1
+    const hasMoreGalleryRows = orderedGalleryRows.length > INITIAL_VISIBLE_GALLERY_ROWS;
+    const initialHiddenRowsCount = Math.max(0, orderedGalleryRows.length - INITIAL_VISIBLE_GALLERY_ROWS);
+    const gallerySectionHtml = hasGallery
         ? `
-        <section class="loc-band">
+        <section class="loc-band" id="park-photo-gallery">
             <div class="container">
                 <div class="loc-section-header">
                     <h2 class="location-section-title">${escapeHtml(displayName)} Photo Gallery</h2>
                     <p class="location-section-sub">Actual verified exterior facades, loading bays, and wide access roads at ${escapeHtml(parkName)}.</p>
                 </div>
-                <div class="ssr-gallery-grid">
-                    ${parkPhotos.slice(0, 8).map((img, i) => `
-                    <figure class="ssr-gallery-card">
-                        <img src="${escapeHtml(img)}" alt="${escapeHtml(`${displayName} — Industrial Factory View ${i + 1} (${section}, ${city})`)}" width="420" height="315" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/images/hero.jpg';">
-                    </figure>`).join('')}
+                <div class="ssr-gallery-rows" id="park-gallery-rows" data-gallery-key="${escapeHtml(canonicalSlug)}" data-initial-rows="${INITIAL_VISIBLE_GALLERY_ROWS}" data-rows-step="${GALLERY_ROWS_STEP}">
+                    ${orderedGalleryRows.map((row, rowPos) => `
+                    <div class="ssr-gallery-grid ssr-gallery-row" data-listing-id="${escapeHtml(row.id)}" data-row-index="${row.rowIndex}"${rowPos >= INITIAL_VISIBLE_GALLERY_ROWS ? ' hidden' : ''}>
+                        ${row.images.map((img, i) => `
+                        <figure class="ssr-gallery-card">
+                            <img src="${escapeHtml(img)}" alt="${escapeHtml(`${row.title} — ${displayName} View ${i + 1} (${section}, ${city})`)}" title="${escapeHtml(`${row.title} — Photo ${i + 1}`)}" width="420" height="315" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/images/hero.jpg';">
+                        </figure>`).join('')}
+                    </div>`).join('')}
                 </div>
+                ${hasMoreGalleryRows ? `
+                <div class="ssr-gallery-actions">
+                    <button type="button" class="ssr-gallery-toggle-btn" id="park-gallery-toggle-btn" aria-expanded="false" aria-controls="park-gallery-rows">
+                        <i class="fa-solid fa-images" aria-hidden="true"></i>
+                        <span>View More Photos (${initialHiddenRowsCount} more listing${initialHiddenRowsCount > 1 ? 's' : ''})</span>
+                        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                    </button>
+                </div>` : ''}
+                ${orderedGalleryRows.length > 1 ? `
+                <script>
+                (function(){
+                    var wrap = document.getElementById('park-gallery-rows');
+                    if (!wrap) return;
+                    var rows = Array.prototype.slice.call(wrap.querySelectorAll('.ssr-gallery-row'));
+                    if (rows.length < 2) return;
+                    var initialCount = parseInt(wrap.getAttribute('data-initial-rows'), 10) || 4;
+                    var stepCount = parseInt(wrap.getAttribute('data-rows-step'), 10) || 4;
+                    var btn = document.getElementById('park-gallery-toggle-btn');
+
+                    function applyVisibility(ordered, visibleCount) {
+                        ordered.forEach(function(r, idx){
+                            r.hidden = idx >= visibleCount;
+                        });
+                        if (!btn) return;
+                        var remaining = Math.max(0, ordered.length - visibleCount);
+                        if (remaining > 0) {
+                            btn.setAttribute('aria-expanded', 'false');
+                            btn.innerHTML = '<i class="fa-solid fa-images" aria-hidden="true"></i>'
+                                + '<span>View More Photos (' + remaining + ' more listing' + (remaining > 1 ? 's' : '') + ')</span>'
+                                + '<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
+                        } else {
+                            btn.setAttribute('aria-expanded', 'true');
+                            btn.innerHTML = '<i class="fa-solid fa-chevron-up" aria-hidden="true"></i>'
+                                + '<span>Show Less</span>';
+                        }
+                    }
+
+                    var key = 'mfs_park_gallery_rot_' + (wrap.getAttribute('data-gallery-key') || location.pathname);
+                    var currentStart = parseInt(rows[0].getAttribute('data-row-index'), 10) || 0;
+                    var ordered = rows;
+                    var shouldRotate = true;
+                    try {
+                        var saved = localStorage.getItem(key);
+                        if (saved === null) {
+                            localStorage.setItem(key, String(currentStart));
+                            shouldRotate = false;
+                        } else {
+                            var prev = parseInt(saved, 10);
+                            var offset = Number.isFinite(prev) ? (prev + 1) % rows.length : (currentStart + 1) % rows.length;
+                            localStorage.setItem(key, String(offset));
+                            var byIndex = rows.slice().sort(function(a, b){
+                                return (parseInt(a.getAttribute('data-row-index'), 10) || 0) - (parseInt(b.getAttribute('data-row-index'), 10) || 0);
+                            });
+                            ordered = byIndex.slice(offset).concat(byIndex.slice(0, offset));
+                        }
+                    } catch (_) {
+                        var fallbackOffset = (currentStart + 1) % rows.length;
+                        var sorted = rows.slice().sort(function(a, b){
+                            return (parseInt(a.getAttribute('data-row-index'), 10) || 0) - (parseInt(b.getAttribute('data-row-index'), 10) || 0);
+                        });
+                        ordered = sorted.slice(fallbackOffset).concat(sorted.slice(0, fallbackOffset));
+                    }
+
+                    if (shouldRotate) {
+                        var frag = document.createDocumentFragment();
+                        ordered.forEach(function(r){ frag.appendChild(r); });
+                        wrap.appendChild(frag);
+                    }
+
+                    var visibleCount = Math.min(ordered.length, initialCount);
+                    applyVisibility(ordered, visibleCount);
+
+                    if (btn) {
+                        btn.addEventListener('click', function(){
+                            if (visibleCount >= ordered.length) {
+                                visibleCount = Math.min(ordered.length, initialCount);
+                                applyVisibility(ordered, visibleCount);
+                                var section = document.getElementById('park-photo-gallery');
+                                if (section && typeof section.scrollIntoView === 'function' && section.getBoundingClientRect().top < 0) {
+                                    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                }
+                            } else {
+                                visibleCount = Math.min(ordered.length, visibleCount + stepCount);
+                                applyVisibility(ordered, visibleCount);
+                            }
+                        });
+                    }
+                })();
+                </script>` : ''}
             </div>
         </section>`
         : '';
@@ -600,7 +728,7 @@ async function handler(req, res) {
     ${gallerySectionHtml}
 
     <!-- Band 3: Native FAQ Accordion, Territory Specialist CTA & Nearby Parks -->
-    <section class="loc-band${parkPhotos.length > 1 ? ' loc-band--tinted' : ''}">
+    <section class="loc-band${hasGallery ? ' loc-band--tinted' : ''}">
         <div class="container">
             <div class="loc-section-header">
                 <h2 class="location-section-title">Frequently Asked Questions — ${escapeHtml(displayName)}</h2>
