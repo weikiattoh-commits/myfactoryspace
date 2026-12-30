@@ -30,6 +30,7 @@ const {
 const {
     PARK_PROFILES,
     findCuratedParkBySlug,
+    findCuratedParkByName,
     getHeroImageForCity,
     discoverAllParkDirectoryEntries,
     getFooterFeaturedParks
@@ -155,6 +156,8 @@ function buildDynamicFactsFromListings(parkListings, section, city) {
     const powers = uniq(parkListings.map(p => isMeaningfulSpec(p.power) ? (/amp/i.test(p.power) ? p.power : `${p.power} Amp`) : ''));
     const ceilings = uniq(parkListings.map(p => isMeaningfulSpec(p.ceilingHeight) ? (/ft|m\b/i.test(p.ceilingHeight) ? p.ceilingHeight : `${p.ceilingHeight} ft`) : ''));
     const floors = uniq(parkListings.map(p => isMeaningfulSpec(p.floorLoad) ? (/kn|ton/i.test(p.floorLoad) ? p.floorLoad : `${p.floorLoad} kN/m²`) : ''));
+    const lifts = uniq(parkListings.map(p => isMeaningfulSpec(p.lift) ? p.lift : ''));
+    const roads = uniq(parkListings.map(p => isMeaningfulSpec(p.road) ? p.road : ''));
 
     const facts = {
         location: section && section.toLowerCase().includes(city.toLowerCase()) ? `${section}, Selangor` : `${section}, ${city}, Selangor`,
@@ -167,6 +170,8 @@ function buildDynamicFactsFromListings(parkListings, section, city) {
     if (powers.length) facts.powerSupply = powers.slice(0, 3).join(', ');
     if (ceilings.length) facts.ceilingHeight = ceilings.slice(0, 3).join(', ');
     if (floors.length) facts.floorLoading = floors.slice(0, 3).join(', ');
+    if (lifts.length) facts.lift = lifts.slice(0, 3).join(', ');
+    if (roads.length) facts.roadWidth = roads.slice(0, 3).join(', ');
     return facts;
 }
 
@@ -336,9 +341,19 @@ async function handler(req, res) {
         ? 'index, follow, max-image-preview:large, max-snippet:-1'
         : 'noindex, follow';
 
-    const facts = activeAltParkName
-        ? buildDynamicFactsFromListings(parkListings, section, city)
-        : (profile ? profile.facts : buildDynamicFactsFromListings(parkListings, section, city));
+    const altProfile = activeAltParkName ? findCuratedParkByName(activeAltParkName, city) : null;
+    const dynamicFacts = buildDynamicFactsFromListings(parkListings, section, city);
+    const rawFacts = activeAltParkName
+        ? Object.assign({}, dynamicFacts, (altProfile && altProfile.facts) ? altProfile.facts : {})
+        : (profile ? profile.facts : dynamicFacts);
+    const factOrder = ['developer', 'tenure', 'propertyType', 'totalUnits', 'landArea', 'builtUp', 'powerSupply', 'floorLoading', 'ceilingHeight', 'roadWidth', 'lift', 'location', 'availability'];
+    const facts = {};
+    for (const k of factOrder) {
+        if (rawFacts && rawFacts[k]) facts[k] = rawFacts[k];
+    }
+    for (const [k, v] of Object.entries(rawFacts || {})) {
+        if (v && !(k in facts)) facts[k] = v;
+    }
 
     const factLabels = {
         developer: 'Developer',
@@ -792,10 +807,32 @@ async function handler(req, res) {
                                 <strong>Ringkasan Bahasa Melayu (${escapeHtml(dateInfo.bm)}):</strong> ${escapeHtml(profile.bmSummary)}
                             </div>` : ''}
                         ${(() => {
-                            const altSuitable = activeAltParkName
-                                ? Array.from(new Set(parkListings.flatMap(it => Array.isArray(it.suitableFor) ? it.suitableFor : []).filter(Boolean)))
+                            const toLabel = (entry) => {
+                                if (typeof entry === 'string') return entry.trim();
+                                if (entry && typeof entry === 'object') {
+                                    return String(entry.label || entry.name || entry.title || entry.value || '').trim();
+                                }
+                                return '';
+                            };
+                            const rawSuitable = activeAltParkName
+                                ? parkListings.flatMap(it => Array.isArray(it.suitableFor) ? it.suitableFor : [])
                                 : ((profile && Array.isArray(profile.suitableFor)) ? profile.suitableFor : []);
-                            const tags = altSuitable.length > 0 ? altSuitable : ((profile && Array.isArray(profile.suitableFor)) ? profile.suitableFor : []);
+                            const seenTag = new Set();
+                            let tags = [];
+                            for (const item of rawSuitable) {
+                                const lbl = toLabel(item);
+                                const key = lbl.toLowerCase();
+                                if (lbl && !seenTag.has(key)) {
+                                    seenTag.add(key);
+                                    tags.push(lbl);
+                                }
+                            }
+                            if (!tags.length && altProfile && Array.isArray(altProfile.suitableFor)) {
+                                tags = altProfile.suitableFor.map(toLabel).filter(Boolean);
+                            }
+                            if (!tags.length && profile && Array.isArray(profile.suitableFor)) {
+                                tags = profile.suitableFor.map(toLabel).filter(Boolean);
+                            }
                             if (!tags.length) return '';
                             return `
                             <div style="margin-top:0.95rem">

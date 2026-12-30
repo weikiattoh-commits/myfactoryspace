@@ -946,16 +946,23 @@ function discoverAllParkDirectoryEntries(parks, activeProperties, opts = {}) {
  */
 function getFooterFeaturedParks(parks, activeProperties, opts = {}) {
     const safeParks = Array.isArray(parks) ? parks : [];
-    const entries = discoverAllParkDirectoryEntries(safeParks, activeProperties, opts);
+    const entries = discoverAllParkDirectoryEntries(safeParks, activeProperties, opts)
+        .slice()
+        .sort((a, b) => {
+            const secA = String(a.section || a.city || '').toLowerCase();
+            const secB = String(b.section || b.city || '').toLowerCase();
+            if (secA !== secB) return secA.localeCompare(secB);
+            return String(a.name || '').toLowerCase().localeCompare(String(b.name || '').toLowerCase());
+        });
     const out = [];
     const seenLabels = new Set();
 
-    const pushPill = (label, href, citySlug) => {
+    const pushPill = (label, href, citySlug, meta) => {
         const clean = String(label || '').trim();
         const key = clean.toLowerCase();
         if (!clean || seenLabels.has(key)) return;
         seenLabels.add(key);
-        out.push({ label: clean, href, citySlug });
+        out.push(Object.assign({ label: clean, href, citySlug }, meta || {}));
     };
 
     for (const entry of entries) {
@@ -965,18 +972,21 @@ function getFooterFeaturedParks(parks, activeProperties, opts = {}) {
                 ? entry.name
                 : entry.displayName);
         const href = `/parks/${entry.slug}`;
-        pushPill(primaryLabel, href, entry.citySlug);
+        const sectionLabel = String(entry.section || entry.city || '').trim();
+        pushPill(primaryLabel, href, entry.citySlug, { section: sectionLabel, isAlt: false });
 
-        // Include Alternative Parks from matching live park rows & active listings
+        // Collect, deduplicate, and alphabetically sort Alternative Parks right after their parent park
         const entryNameNorm = String(entry.name || '').trim().toLowerCase();
+        const altNames = [];
+        const altSeen = new Set();
         const addAltRaw = (raw) => {
             if (!raw) return;
             String(raw).split(/[,;\n]+/).forEach(part => {
                 const clean = part.trim();
-                if (!clean || clean.toLowerCase() === entryNameNorm) return;
-                const altSlug = slugify(clean);
-                const altHref = altSlug ? `${href}?alt=${encodeURIComponent(altSlug)}` : href;
-                pushPill(clean, altHref, entry.citySlug);
+                const key = clean.toLowerCase();
+                if (!clean || key === entryNameNorm || altSeen.has(key)) return;
+                altSeen.add(key);
+                altNames.push(clean);
             });
         };
 
@@ -988,6 +998,13 @@ function getFooterFeaturedParks(parks, activeProperties, opts = {}) {
         for (const prop of (Array.isArray(entry.activeListings) ? entry.activeListings : [])) {
             if (!prop) continue;
             addAltRaw(prop.alternativePark || (prop.specs && prop.specs.alternativePark));
+        }
+
+        altNames.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+        for (const clean of altNames) {
+            const altSlug = slugify(clean);
+            const altHref = altSlug ? `${href}?alt=${encodeURIComponent(altSlug)}` : href;
+            pushPill(clean, altHref, entry.citySlug, { section: sectionLabel, isAlt: true });
         }
     }
 
