@@ -1276,8 +1276,22 @@ ${buildStandardEditorialCss()}</style>
             ${footerParksToRender.length > 0 ? `
             <div class="footer-parks-bar" aria-label="Popular Industrial Parks">
                 <h4>Featured Klang Valley Industrial Parks</h4>
-                <div class="footer-parks-list">
-                    ${footerParksToRender.map(p => `<a href="${escapeHtml(p.href)}">${escapeHtml(p.label)}</a>`).join('')}
+                <div class="footer-parks-list footer-parks-grouped">
+                    ${(() => {
+                        const groups = new Map();
+                        for (const p of footerParksToRender) {
+                            const sec = String(p.section || '').trim() || 'Other Areas';
+                            if (!groups.has(sec)) groups.set(sec, []);
+                            groups.get(sec).push(p);
+                        }
+                        return Array.from(groups.entries()).map(([sec, items]) => `
+                        <div class="footer-park-section-row">
+                            <span class="footer-park-section-label">${escapeHtml(sec)}</span>
+                            <div class="footer-park-section-pills">
+                                ${items.map(p => `<a href="${escapeHtml(p.href)}"${p.isAlt ? ' class="footer-park-pill-alt"' : ''}>${p.isAlt ? '<span class="footer-park-alt-arrow" aria-hidden="true">↳</span>' : ''}${escapeHtml(p.label)}</a>`).join('')}
+                            </div>
+                        </div>`).join('');
+                    })()}
                 </div>
             </div>` : ''}
 

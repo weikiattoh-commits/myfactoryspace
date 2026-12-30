@@ -4828,15 +4828,30 @@ Could you please share more information and arrange a viewing appointment? Thank
             }
 
             const entriesBySlug = new Map();
-            const addEntry = (rawPark, rawCity, hasActiveProp) => {
+            const addAltToEntry = (entry, rawAlt) => {
+                if (!entry || !rawAlt) return;
+                const primaryKey = normKey(entry.name);
+                String(rawAlt).split(/[,;\n]+/).forEach(part => {
+                    const clean = part.trim();
+                    const key = clean.toLowerCase();
+                    if (!clean || normKey(clean) === primaryKey || entry.altSeen.has(key)) return;
+                    entry.altSeen.add(key);
+                    entry.altNames.push(clean);
+                });
+            };
+            const addEntry = (rawPark, rawCity, rawSection, rawAlt, hasActiveProp) => {
                 const cleanName = String(rawPark || '').trim();
                 const cleanCity = String(rawCity || 'Selangor').trim();
+                const cleanSection = String(rawSection || '').trim();
                 if (cleanName.length < 2) return;
                 if (hiddenKeys.has(normKey(cleanName))) return;
                 const slug = curatedSlugFor(cleanName, cleanCity);
                 if (!slug) return;
                 if (entriesBySlug.has(slug)) {
-                    if (hasActiveProp) entriesBySlug.get(slug).hasActive = true;
+                    const existing = entriesBySlug.get(slug);
+                    if (hasActiveProp) existing.hasActive = true;
+                    if (!existing.section && cleanSection) existing.section = cleanSection;
+                    addAltToEntry(existing, rawAlt);
                     return;
                 }
                 const label = slug === 'i-parc-2-shah-alam'
@@ -4844,7 +4859,18 @@ Could you please share more information and arrange a viewing appointment? Thank
                     : ((cleanName.toLowerCase().includes(cleanCity.toLowerCase()) || cleanName.length > 22)
                         ? cleanName
                         : `${cleanName} @ ${cleanCity}`);
-                entriesBySlug.set(slug, { slug, label, hasActive: !!hasActiveProp });
+                const entry = {
+                    slug,
+                    name: cleanName,
+                    city: cleanCity,
+                    section: cleanSection,
+                    label,
+                    hasActive: !!hasActiveProp,
+                    altNames: [],
+                    altSeen: new Set()
+                };
+                addAltToEntry(entry, rawAlt);
+                entriesBySlug.set(slug, entry);
             };
 
             // 1. Live Active properties' parks
@@ -4853,7 +4879,8 @@ Could you please share more information and arrange a viewing appointment? Thank
                     if (!p || !p.park) return;
                     const st = String(p.status || 'Active').trim().toLowerCase();
                     if (st && st !== 'active' && st !== 'available' && st !== 'for sale' && st !== 'for rent') return;
-                    addEntry(p.park, p.location || 'Selangor', true);
+                    const altRaw = p.alternativePark || (p.specs && p.specs.alternativePark) || '';
+                    addEntry(p.park, p.location || 'Selangor', p.section || '', altRaw, true);
                 });
             }
 
@@ -4865,7 +4892,9 @@ Could you please share more information and arrange a viewing appointment? Thank
                     list.forEach(pk => {
                         const pName = typeof pk === 'string' ? pk : (pk && pk.name ? pk.name : '');
                         const isHidden = typeof pk === 'object' && pk && pk.hidden === true;
-                        if (pName && !isHidden) addEntry(pName, cityKey, false);
+                        const pSection = (typeof pk === 'object' && pk && (pk.section || (pk.specs && pk.specs.section))) || '';
+                        const pAlt = (typeof pk === 'object' && pk && (pk.alternativePark || pk.alternative_park || (pk.specs && pk.specs.alternativePark))) || '';
+                        if (pName && !isHidden) addEntry(pName, cityKey, pSection, pAlt, false);
                     });
                 });
             }
@@ -4873,15 +4902,43 @@ Could you please share more information and arrange a viewing appointment? Thank
             if (entriesBySlug.size === 0) return;
 
             const sorted = Array.from(entriesBySlug.values()).sort((a, b) => {
-                if (a.slug === 'i-parc-2-shah-alam') return -1;
-                if (b.slug === 'i-parc-2-shah-alam') return 1;
-                if (a.hasActive !== b.hasActive) return a.hasActive ? -1 : 1;
-                return a.label.localeCompare(b.label);
+                const secA = String(a.section || a.city || '').toLowerCase();
+                const secB = String(b.section || b.city || '').toLowerCase();
+                if (secA !== secB) return secA.localeCompare(secB);
+                return String(a.name || '').toLowerCase().localeCompare(String(b.name || '').toLowerCase());
             });
 
-            container.innerHTML = sorted.map(item =>
-                `<a href="/parks/${encodeURIComponent(item.slug)}">${escapeHtml(item.label)}</a>`
-            ).join('');
+            const seenLabels = new Set();
+            const sectionGroups = new Map();
+            sorted.forEach(item => {
+                const sec = String(item.section || item.city || 'Other Areas').trim();
+                if (!sectionGroups.has(sec)) sectionGroups.set(sec, []);
+                const group = sectionGroups.get(sec);
+                const baseHref = `/parks/${encodeURIComponent(item.slug)}`;
+                const primaryKey = item.label.toLowerCase();
+                if (!seenLabels.has(primaryKey)) {
+                    seenLabels.add(primaryKey);
+                    group.push(`<a href="${baseHref}">${escapeHtml(item.label)}</a>`);
+                }
+                item.altNames
+                    .slice()
+                    .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
+                    .forEach(altName => {
+                        const altKey = altName.toLowerCase();
+                        if (seenLabels.has(altKey)) return;
+                        seenLabels.add(altKey);
+                        const altSlug = slugifyPart(altName);
+                        const altHref = altSlug ? `${baseHref}?alt=${encodeURIComponent(altSlug)}` : baseHref;
+                        group.push(`<a href="${altHref}" class="footer-park-pill-alt"><span class="footer-park-alt-arrow" aria-hidden="true">↳</span>${escapeHtml(altName)}</a>`);
+                    });
+            });
+
+            container.classList.add('footer-parks-grouped');
+            container.innerHTML = Array.from(sectionGroups.entries())
+                .filter(([, pills]) => pills.length > 0)
+                .map(([sec, pills]) =>
+                    `<div class="footer-park-section-row"><span class="footer-park-section-label">${escapeHtml(sec)}</span><div class="footer-park-section-pills">${pills.join('')}</div></div>`
+                ).join('');
         } catch (_) {}
     }
 
