@@ -216,6 +216,7 @@ async function handler(req, res) {
         ['Transaction Type', escapeHtml(transactionLabel)],
         ['Property Type', escapeHtml(prop.type)],
         ['Industrial Park', parkName ? `<a href="${escapeHtml(parkUrl)}" style="color:var(--primary-dark);text-decoration:underline">${escapeHtml(parkName)}</a>` : ''],
+        ['Alternative Park', prop.alternativePark ? escapeHtml(prop.alternativePark) : ''],
         ['City / Area', `${escapeHtml(city)}, Selangor`],
         ['Road / Address', prop.road ? escapeHtml(prop.road) : ''],
         ['Land Tenure', prop.tenure ? escapeHtml(prop.tenure) : ''],

@@ -2466,6 +2466,8 @@ function initDashboardApp() {
                 safeLocalStorageSet('industria_properties', properties);
                 if (typeof renderTable === 'function') renderTable();
                 else if (typeof window.renderTable === 'function') window.renderTable();
+                if (typeof renderParksTable === 'function') renderParksTable();
+                else if (typeof window.renderParksTable === 'function') window.renderParksTable();
                 if (typeof window.renderOverviewSummaries === 'function') window.renderOverviewSummaries();
                 if (typeof window.renderOverviewCharts === 'function') window.renderOverviewCharts();
             } else if (sbProps === null && retryCount < 10) {
@@ -2518,6 +2520,7 @@ function initDashboardApp() {
                         refId: sp.ref_id || specs.refId || '',
                         sourceRequestRefId: specs.sourceRequestRefId || '',
                         name: sp.name,
+                        alternativePark: sp.alternative_park || specs.alternativePark || '',
                         section: sp.section || specs.section || '',
                         hidden: sp.hidden !== undefined && sp.hidden !== null ? !!sp.hidden : !!specs.hidden,
                         lat: (sp.lat !== undefined && sp.lat !== null && sp.lat !== '') ? Number(sp.lat) : (specs.lat !== undefined && specs.lat !== null && specs.lat !== '' ? Number(specs.lat) : null),
@@ -2544,6 +2547,7 @@ function initDashboardApp() {
     async function syncParkToSupabase(city, parkObj) {
         if (!window.IndustraSupabase || typeof window.IndustraSupabase.upsertIndustrialPark !== 'function') return;
         const parkName = typeof parkObj === 'string' ? parkObj : parkObj.name;
+        const alternativePark = typeof parkObj === 'object' && parkObj.alternativePark ? String(parkObj.alternativePark).trim() : '';
         const section = typeof parkObj === 'object' && parkObj.section ? parkObj.section : '';
         const hidden = typeof parkObj === 'object' && parkObj.hidden ? true : false;
         let agentId = typeof parkObj === 'object' && parkObj.agentId !== undefined ? parkObj.agentId : '';
@@ -2576,15 +2580,19 @@ function initDashboardApp() {
             hidden: hidden,
             agent_id: agentId || null,
             agent_name: agentName || null,
-            specs: { refId: parkRefId, sourceRequestRefId: sourceReqRefId || undefined, section: section, hidden: hidden, agentId: agentId, agentName: agentName, lat: parkLat, lng: parkLng }
+            specs: { refId: parkRefId, sourceRequestRefId: sourceReqRefId || undefined, alternativePark: alternativePark || '', section: section, hidden: hidden, agentId: agentId, agentName: agentName, lat: parkLat, lng: parkLng }
         });
     }
 
-    async function syncParkDeleteToSupabase(idOrName) {
+    async function syncParkDeleteToSupabase(idOrName, onlyById = false) {
         if (!window.IndustraSupabase) return;
         const client = window.IndustraSupabase.getClient();
         if (client) {
-            await client.from('parks').delete().or(`id.eq.${idOrName},name.eq.${idOrName}`);
+            if (onlyById && idOrName) {
+                await client.from('parks').delete().eq('id', idOrName);
+            } else {
+                await client.from('parks').delete().or(`id.eq.${idOrName},name.eq.${idOrName}`);
+            }
         }
     }
 
@@ -3224,7 +3232,7 @@ function initDashboardApp() {
                 <td>
                     <div style="display:flex; flex-direction:column; gap:2px; line-height:1.25;">
                         <strong style="color:var(--text-dark); font-size:0.86rem;">${prop.title}</strong>
-                        ${prop.park ? `<span style="color:var(--primary); font-weight:600; font-size:0.75rem;"><i class="fa-solid fa-map" style="margin-right:3px;"></i> ${prop.park}</span>` : ''}
+                        ${prop.park ? `<div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px; line-height:1.25;"><span style="color:var(--primary); font-weight:600; font-size:0.75rem;"><i class="fa-solid fa-map" style="margin-right:3px;"></i> ${escapeHtml(prop.park)}</span>${prop.alternativePark ? `<span style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:999px; padding:1px 7px; font-size:0.69rem; font-weight:600; white-space:nowrap;" title="Alternative Park: ${escapeHtml(prop.alternativePark)}">${escapeHtml(prop.alternativePark)}</span>` : ''}</div>` : (prop.alternativePark ? `<span style="color:#475569; font-weight:600; font-size:0.73rem;"><i class="fa-solid fa-tags" style="margin-right:3px;"></i> ${escapeHtml(prop.alternativePark)}</span>` : '')}
                         ${prop.road ? `<span style="color:var(--text-muted); font-size:0.73rem;"><i class="fa-solid fa-road" style="margin-right:3px;"></i> ${prop.road}</span>` : ''}
                     </div>
                 </td>
@@ -4154,6 +4162,9 @@ function initDashboardApp() {
             }
             propPark.value = prop.park || '';
         }
+        const propAltParkEl = document.getElementById('propAlternativePark');
+        if (propAltParkEl) propAltParkEl.value = prop.alternativePark || '';
+        if (typeof syncPropertyAltParkHint === 'function') syncPropertyAltParkHint();
         const propRoad = document.getElementById('propRoad');
         if (propRoad) propRoad.value = prop.road || '';
         const propMapUrl = document.getElementById('propMapUrl');
@@ -5348,6 +5359,9 @@ function initDashboardApp() {
         currentRawPropertyImages = [];
         if (typeof window.renderPropertyGallery === 'function') window.renderPropertyGallery();
         if (propParkGroup) propParkGroup.style.display = 'none';
+        const propAltParkReset = document.getElementById('propAlternativePark');
+        if (propAltParkReset) propAltParkReset.value = '';
+        if (typeof syncPropertyAltParkHint === 'function') syncPropertyAltParkHint();
 
         const propUsage = document.getElementById('propUsage');
         if (propUsage) {
@@ -5402,7 +5416,11 @@ function initDashboardApp() {
                 }
 
                 if (visibleParks.length > 0) {
+                    const seenParkOptNames = new Set();
                     visibleParks.forEach(park => {
+                        const pKey = String(park.name || '').trim().toLowerCase();
+                        if (!pKey || seenParkOptNames.has(pKey)) return;
+                        seenParkOptNames.add(pKey);
                         const option = document.createElement('option');
                         option.value = park.name;
                         let displayText = park.name;
@@ -5419,7 +5437,50 @@ function initDashboardApp() {
             } else {
                 propParkGroup.style.display = 'none';
             }
+            if (typeof syncPropertyAltParkHint === 'function') syncPropertyAltParkHint();
         });
+    }
+
+    function syncPropertyAltParkHint() {
+        const altInput = document.getElementById('propAlternativePark');
+        const hintEl = document.getElementById('prop-alt-park-sync-hint');
+        if (!altInput || !hintEl) return;
+        const city = propLocation ? propLocation.value : '';
+        const selectedParkName = propPark ? propPark.value : '';
+        const altList = [];
+        const seen = new Set();
+        const addAlt = (raw) => {
+            String(raw || '').split(/[,;\n]+/).forEach(part => {
+                const clean = part.trim();
+                const key = clean.toLowerCase();
+                if (!clean || key === selectedParkName.trim().toLowerCase() || seen.has(key)) return;
+                seen.add(key);
+                altList.push(clean);
+            });
+        };
+        if (city && selectedParkName && parks && Array.isArray(parks[city])) {
+            parks[city].forEach(p => {
+                const pName = String((typeof p === 'string' ? p : p.name) || '').trim().toLowerCase();
+                if (pName === selectedParkName.trim().toLowerCase() && typeof p === 'object' && p.alternativePark) {
+                    addAlt(p.alternativePark);
+                }
+            });
+        }
+        const datalistEl = document.getElementById('propAlternativeParkOptions');
+        if (datalistEl) {
+            datalistEl.innerHTML = altList.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+        }
+        if (altList.length > 0) {
+            const joined = altList.join(' · ');
+            altInput.placeholder = altList.join(', ');
+            hintEl.textContent = `${altList.length} option${altList.length > 1 ? 's' : ''}`;
+            hintEl.title = `Alternative Parks configured for ${selectedParkName}: ${joined}`;
+            hintEl.style.display = 'inline';
+        } else {
+            altInput.placeholder = 'Select or type alternative park...';
+            hintEl.textContent = '';
+            hintEl.style.display = 'none';
+        }
     }
 
     // Number Input Formatters
@@ -5486,6 +5547,7 @@ function initDashboardApp() {
             const leaseTypeVal = document.getElementById('propLeaseType') ? document.getElementById('propLeaseType').value : 'Freehold';
             const typeVal = document.getElementById('propType') ? document.getElementById('propType').value : 'Detached Factory';
             const parkVal = document.getElementById('propPark') ? document.getElementById('propPark').value : '';
+            const alternativeParkVal = document.getElementById('propAlternativePark') ? document.getElementById('propAlternativePark').value.trim() : '';
 
             const allowedParks = getAgentAssignedParks();
             if (allowedParks !== null) {
@@ -5516,6 +5578,7 @@ function initDashboardApp() {
                 ? window.IndustraMap.resolvePropertyCoordinates({
                     location: locationVal,
                     park: parkVal,
+                    alternativePark: alternativeParkVal,
                     road: roadVal,
                     mapUrl: mapUrlVal
                 }, parks)
@@ -5616,6 +5679,7 @@ function initDashboardApp() {
                 properties[targetPropIndex].tenure = leaseTypeVal;
                 properties[targetPropIndex].type = typeVal;
                 properties[targetPropIndex].park = parkVal;
+                properties[targetPropIndex].alternativePark = alternativeParkVal;
                 properties[targetPropIndex].road = roadVal;
                 properties[targetPropIndex].mapUrl = mapUrlVal;
                 properties[targetPropIndex].lat = latVal;
@@ -5690,6 +5754,7 @@ function initDashboardApp() {
                     leaseType: leaseTypeVal,
                     type: typeVal,
                     park: parkVal,
+                    alternativePark: alternativeParkVal,
                     road: roadVal,
                     mapUrl: mapUrlVal,
                     lat: latVal,
@@ -5966,7 +6031,10 @@ function initDashboardApp() {
         });
     }
     if (propPark) {
-        propPark.addEventListener('change', () => syncPrimaryRoadForMapPin({ autoFillCoords: true }));
+        propPark.addEventListener('change', () => {
+            syncPrimaryRoadForMapPin({ autoFillCoords: true });
+            if (typeof syncPropertyAltParkHint === 'function') syncPropertyAltParkHint();
+        });
     }
     if (propLocation) {
         propLocation.addEventListener('change', () => syncPrimaryRoadForMapPin({ autoFillCoords: true }));
@@ -10648,39 +10716,52 @@ ON CONFLICT (username) DO NOTHING;`);
         safeLocalStorageSet('industria_park_requests', reqs);
     }
 
-    function checkParkDuplication(city, parkName, originalName, currentRequestId) {
+    function normParkKey(val) {
+        return String(val || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    }
+
+    function checkParkDuplication(city, parkName, originalName, currentRequestId, alternativePark, originalId) {
         if (!parkName || !city) return { isDuplicate: false, error: '' };
-        const norm = parkName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+        const norm = normParkKey(parkName);
+        const normAlt = normParkKey(alternativePark);
         
-        // 1. Check in active parks for this city
+        // 1. Check in active parks for this city (same Park Name + same Alternative Park)
         if (parks && parks[city]) {
             const found = parks[city].find(p => {
+                const pId = typeof p === 'object' && p.id ? String(p.id) : '';
                 const pName = typeof p === 'string' ? p : p.name;
-                if (originalName && pName.trim().toLowerCase() === originalName.trim().toLowerCase()) return false;
-                return pName.trim().toLowerCase().replace(/[^a-z0-9]/g, '') === norm;
+                const pAlt = typeof p === 'object' && p.alternativePark ? String(p.alternativePark) : '';
+                if (originalId && pId && pId === String(originalId)) return false;
+                if (!originalId && originalName && pName.trim().toLowerCase() === originalName.trim().toLowerCase() && normParkKey(pAlt) === normAlt) return false;
+                return normParkKey(pName) === norm && normParkKey(pAlt) === normAlt;
             });
             if (found) {
                 const foundName = typeof found === 'string' ? found : found.name;
+                const foundId = typeof found === 'object' && found.id ? String(found.id) : '';
+                const foundAlt = typeof found === 'object' && found.alternativePark ? String(found.alternativePark).trim() : '';
+                const altLabel = foundAlt ? ` (${foundAlt})` : '';
                 return {
                     isDuplicate: true,
-                    error: `Duplicate Park: A park named "${foundName}" already exists in ${city}. Duplicate parks are not permitted.`
+                    existingPark: { city: city, name: foundName, id: foundId, alternativePark: foundAlt },
+                    error: `Duplicate Park: A park named "${foundName}"${altLabel} already exists in ${city}. Enter a unique Alternative Park or edit the existing row.`
                 };
             }
         }
 
-        // 2. Check pending approval requests for this city
+        // 2. Check pending approval requests for this city (same Park Name + same Alternative Park)
         const requests = getParkRequests();
         const pendingDup = requests.find(r => {
             if (currentRequestId && String(r.id) === String(currentRequestId)) return false;
             if (r.status !== 'Pending') return false;
             if (r.city !== city) return false;
-            return r.name.trim().toLowerCase().replace(/[^a-z0-9]/g, '') === norm;
+            return normParkKey(r.name) === norm && normParkKey(r.alternativePark) === normAlt;
         });
         if (pendingDup) {
             const approverText = (pendingDup.submitterRole === 'Assistant' || pendingDup.targetApprover === 'Supervisor') ? 'Supervisor' : 'Administrator';
+            const altLabel = pendingDup.alternativePark ? ` (${pendingDup.alternativePark})` : '';
             return {
                 isDuplicate: true,
-                error: `Duplicate Request: A submission for "${pendingDup.name}" in ${city} has already been submitted by ${pendingDup.submittedBy} and is awaiting ${approverText} approval.`
+                error: `Duplicate Request: A submission for "${pendingDup.name}"${altLabel} in ${city} has already been submitted by ${pendingDup.submittedBy} and is awaiting ${approverText} approval.`
             };
         }
 
@@ -10801,6 +10882,47 @@ ON CONFLICT (username) DO NOTHING;`);
         }
     };
 
+    function parseAlternativeParkList(rawAlt) {
+        return String(rawAlt || '')
+            .split(/[,;\n]+/)
+            .map(s => s.trim())
+            .filter(Boolean);
+    }
+
+    function getCombinedAlternativeParks(parkName, city, parkObjAlt) {
+        const parkNorm = String(parkName || '').trim().toLowerCase();
+        const cityNorm = String(city || '').trim().toLowerCase();
+        const seen = new Set();
+        const out = [];
+        const addName = (candidate) => {
+            const clean = String(candidate || '').trim();
+            const key = clean.toLowerCase();
+            if (!clean || key === parkNorm || seen.has(key)) return;
+            seen.add(key);
+            out.push(clean);
+        };
+        parseAlternativeParkList(parkObjAlt).forEach(addName);
+        if (Array.isArray(properties)) {
+            properties.forEach(prop => {
+                if (!prop || !prop.alternativePark) return;
+                const pPark = String(prop.park || '').trim().toLowerCase();
+                const pCity = String(prop.location || '').trim().toLowerCase();
+                if (pPark !== parkNorm) return;
+                if (cityNorm && pCity && pCity !== cityNorm) return;
+                parseAlternativeParkList(prop.alternativePark).forEach(addName);
+            });
+        }
+        return out;
+    }
+
+    function renderAlternativeParkCellHtml(rawAlt) {
+        const list = Array.isArray(rawAlt) ? rawAlt.filter(Boolean) : parseAlternativeParkList(rawAlt);
+        if (list.length === 0) {
+            return '<span style="color:#94a3b8; font-size:0.8rem;">-</span>';
+        }
+        return `<div style="display:flex; flex-direction:column;">${list.map((name, idx) => `<div style="font-size:0.8rem; color:#334155; font-weight:500; line-height:1.35; padding:${idx === 0 ? '0' : '4px'} 0 ${idx === list.length - 1 ? '0' : '4px'} 0;${idx < list.length - 1 ? ' border-bottom:1px solid #e2e8f0;' : ''}">${escapeHtml(name)}</div>`).join('')}</div>`;
+    }
+
     function renderParkRequestsTable() {
         const tableBody = document.getElementById('park-requests-table-body');
         const badge = document.getElementById('parks-requests-count-badge');
@@ -10818,7 +10940,7 @@ ON CONFLICT (username) DO NOTHING;`);
         }
 
         if (requests.length === 0) {
-            tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 2.5rem; color: var(--text-muted); font-size: 0.92rem;"><i class="fa-solid fa-clipboard-check" style="font-size: 2rem; margin-bottom: 0.5rem; color: #94a3b8; display: block;"></i>No park approval requests submitted yet.</td></tr>`;
+            tableBody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding: 2.5rem; color: var(--text-muted); font-size: 0.92rem;"><i class="fa-solid fa-clipboard-check" style="font-size: 2rem; margin-bottom: 0.5rem; color: #94a3b8; display: block;"></i>No park approval requests submitted yet.</td></tr>`;
             return;
         }
 
@@ -10840,7 +10962,7 @@ ON CONFLICT (username) DO NOTHING;`);
             }
 
             // Approved requests already exist in the parks list — exclude the park itself to avoid a false self-match
-            const dupCheck = checkParkDuplication(req.city, req.name, req.status === 'Approved' ? req.name : null, req.id);
+            const dupCheck = checkParkDuplication(req.city, req.name, req.status === 'Approved' ? req.name : null, req.id, req.alternativePark || '');
             const terrCheck = checkAgentTerritoryConflict(req.name, req.agentId);
 
             let validationBadges = '';
@@ -10925,6 +11047,7 @@ ON CONFLICT (username) DO NOTHING;`);
                 <td><span style="font-weight:600; font-size:0.84rem; color:var(--text-dark);">${escapeHtml(req.city)}</span></td>
                 <td><span style="font-size:0.82rem; color:var(--text-muted);">${escapeHtml(req.section || '-')}</span></td>
                 <td><strong style="color:var(--primary-dark); font-size:0.88rem; line-height:1.25;">${escapeHtml(req.name)}</strong>${remarksHtml}</td>
+                <td>${renderAlternativeParkCellHtml(req.alternativePark)}</td>
                 <td>${agentReqDisplay}</td>
                 <td>
                     <div style="display:flex; flex-direction:column; gap:1px; line-height:1.2;">
@@ -10958,7 +11081,7 @@ ON CONFLICT (username) DO NOTHING;`);
         }
 
         // Re-verify duplication & conflict before committing (safely excluding this request itself)
-        const dupCheck = checkParkDuplication(req.city, req.name, null, req.id);
+        const dupCheck = checkParkDuplication(req.city, req.name, null, req.id, req.alternativePark || '');
         if (dupCheck.isDuplicate) {
             alert('⚠️ Cannot approve: ' + dupCheck.error);
             return;
@@ -10974,11 +11097,13 @@ ON CONFLICT (username) DO NOTHING;`);
 
         if (!parks[req.city]) parks[req.city] = [];
         const newParkRefId = generateNextParkRefId(parks);
+        const newParkAltSlug = normParkKey(req.alternativePark);
         const newParkObj = {
-            id: `park_${req.city.toLowerCase().replace(/\s+/g, '_')}_${req.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+            id: `park_${req.city.toLowerCase().replace(/\s+/g, '_')}_${req.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}${newParkAltSlug ? '_' + newParkAltSlug : ''}`,
             refId: newParkRefId,
             sourceRequestRefId: req.refId || '',
             name: req.name,
+            alternativePark: req.alternativePark || '',
             section: req.section || '',
             hidden: false
         };
@@ -11270,7 +11395,11 @@ ON CONFLICT (username) DO NOTHING;`);
         for (const city in parks) {
             if (Array.isArray(parks[city])) {
                 parks[city].forEach(park => {
-                    allParks.push({ city: city, name: park.name, section: park.section, hidden: park.hidden, id: park.id, refId: park.refId || '' });
+                    const hasOwnAlt = Boolean(String(park.alternativePark || '').trim());
+                    const combinedAltList = hasOwnAlt
+                        ? parseAlternativeParkList(park.alternativePark)
+                        : getCombinedAlternativeParks(park.name, city, park.alternativePark);
+                    allParks.push({ city: city, name: park.name, alternativePark: combinedAltList.join(', '), alternativeParkList: combinedAltList, rawAlternativePark: park.alternativePark || '', section: park.section, hidden: park.hidden, id: park.id, refId: park.refId || '' });
                 });
             }
         }
@@ -11353,16 +11482,22 @@ ON CONFLICT (username) DO NOTHING;`);
 
         let filteredParks = assignedParksList.filter(p => {
             const matchesCity = (cityVal === 'All') || (p.city === cityVal);
-            const searchHaystack = [p.refId, p.id, p.name, p.city, p.section, (p.handlingAgent ? p.handlingAgent.name : '')].filter(Boolean).join(' ');
+            const searchHaystack = [p.refId, p.id, p.name, p.alternativePark, p.city, p.section, (p.handlingAgent ? p.handlingAgent.name : '')].filter(Boolean).join(' ');
             const matchesSearch = matchesFlexibleSearch(searchHaystack, searchVal);
             return matchesCity && matchesSearch;
         });
 
         if (filteredParks.length === 0) {
-            parksTableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 2.5rem; color: var(--text-muted); font-size: 0.92rem;"><i class="fa-solid fa-map-location-dot" style="font-size: 2rem; margin-bottom: 0.5rem; color: #94a3b8; display: block;"></i>No assigned parks found matching your search or filter criteria.</td></tr>`;
+            parksTableBody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 2.5rem; color: var(--text-muted); font-size: 0.92rem;"><i class="fa-solid fa-map-location-dot" style="font-size: 2rem; margin-bottom: 0.5rem; color: #94a3b8; display: block;"></i>No assigned parks found matching your search or filter criteria.</td></tr>`;
         } else {
             filteredParks.forEach(park => {
-                const assignedCount = properties.filter(p => (p.park || '').trim().toLowerCase() === park.name.trim().toLowerCase() && (!park.city || p.location === park.city)).length;
+                const parkAltNorm = normParkKey(park.rawAlternativePark);
+                const assignedCount = properties.filter(p => {
+                    if ((p.park || '').trim().toLowerCase() !== park.name.trim().toLowerCase()) return false;
+                    if (park.city && p.location !== park.city) return false;
+                    if (parkAltNorm) return normParkKey(p.alternativePark) === parkAltNorm;
+                    return true;
+                }).length;
                 const statusHtml = park.hidden ? '<span class="status-badge" style="background-color: #f3f4f6; color: #6b7280;">Hidden</span>' : '<span class="status-badge status-active">Active</span>';
                 const tr = document.createElement('tr');
 
@@ -11380,8 +11515,8 @@ ON CONFLICT (username) DO NOTHING;`);
                 let actionsHtml = '';
                 if (isAdministrator) {
                     actionsHtml = `
-                        <button class="action-btn" aria-label="Edit" title="Edit Park" onclick="editPark('${encodeURIComponent(park.city)}', '${encodeURIComponent(park.name)}')"><i class="fa-solid fa-pen-to-square"></i></button>
-                        <button class="action-btn delete" aria-label="Delete" title="Delete Park" onclick="deletePark('${encodeURIComponent(park.city)}', '${encodeURIComponent(park.name)}')"><i class="fa-solid fa-trash"></i></button>
+                        <button class="action-btn" aria-label="Edit" title="Edit Park" onclick="editPark('${encodeURIComponent(park.city)}', '${encodeURIComponent(park.name)}', '${encodeURIComponent(park.id || '')}')"><i class="fa-solid fa-pen-to-square"></i></button>
+                        <button class="action-btn delete" aria-label="Delete" title="Delete Park" onclick="deletePark('${encodeURIComponent(park.city)}', '${encodeURIComponent(park.name)}', '${encodeURIComponent(park.id || '')}')"><i class="fa-solid fa-trash"></i></button>
                     `;
                 } else {
                     actionsHtml = '<span style="color:var(--text-muted); font-size:0.8rem;"><i class="fa-solid fa-lock"></i> Protected</span>';
@@ -11392,6 +11527,7 @@ ON CONFLICT (username) DO NOTHING;`);
                     <td><span style="font-weight:600; font-size:0.84rem; color:var(--text-dark);">${escapeHtml(park.city)}</span></td>
                     <td><span style="font-size:0.82rem; color:var(--text-muted);">${escapeHtml(park.section || '-')}</span></td>
                     <td><strong style="color: #0f172a; font-size: 0.88rem; font-weight: 700; line-height: 1.25;">${escapeHtml(park.name)}</strong></td>
+                    <td>${renderAlternativeParkCellHtml(park.alternativeParkList || park.alternativePark)}</td>
                     <td><span style="color: #475569; font-weight: 600; font-size: 0.82rem;">${assignedCount} properties</span></td>
                     <td style="padding-right: 0.4rem;">${agentDisplay}</td>
                     <td style="padding-left: 0.4rem;"><span class="status-badge ${park.hidden ? '' : 'status-active'}" style="${park.hidden ? 'background-color:#f3f4f6; color:#6b7280;' : ''} padding:2px 8px; font-size:0.74rem;">${park.hidden ? 'Hidden' : 'Active'}</span></td>
@@ -11451,7 +11587,11 @@ ON CONFLICT (username) DO NOTHING;`);
                             return pList.some(p => (typeof p === 'string' ? p : (p && p.name ? p.name : '')).trim().toLowerCase() === park.name.trim().toLowerCase());
                         });
                         if (!isAssigned) {
-                            list.push({ city: city, name: park.name, section: park.section, hidden: park.hidden, id: park.id, refId: park.refId || '' });
+                            const hasOwnAlt = Boolean(String(park.alternativePark || '').trim());
+                            const combinedAltList = hasOwnAlt
+                                ? parseAlternativeParkList(park.alternativePark)
+                                : getCombinedAlternativeParks(park.name, city, park.alternativePark);
+                            list.push({ city: city, name: park.name, alternativePark: combinedAltList.join(', '), alternativeParkList: combinedAltList, rawAlternativePark: park.alternativePark || '', section: park.section, hidden: park.hidden, id: park.id, refId: park.refId || '' });
                         }
                     });
                 }
@@ -11466,7 +11606,7 @@ ON CONFLICT (username) DO NOTHING;`);
 
         let filteredList = list.filter(p => {
             const matchesCity = (cityVal === 'All') || (p.city === cityVal);
-            const searchHaystack = [p.refId, p.id, p.name, p.city, p.section].filter(Boolean).join(' ');
+            const searchHaystack = [p.refId, p.id, p.name, p.alternativePark, p.city, p.section].filter(Boolean).join(' ');
             const matchesSearch = matchesFlexibleSearch(searchHaystack, searchVal);
             return matchesCity && matchesSearch;
         });
@@ -11487,12 +11627,18 @@ ON CONFLICT (username) DO NOTHING;`);
         }
 
         function createUnassignedRow(park) {
-            const assignedCount = properties.filter(p => (p.park || '').trim().toLowerCase() === park.name.trim().toLowerCase() && (!park.city || p.location === park.city)).length;
+            const parkAltNorm = normParkKey(park.rawAlternativePark);
+            const assignedCount = properties.filter(p => {
+                if ((p.park || '').trim().toLowerCase() !== park.name.trim().toLowerCase()) return false;
+                if (park.city && p.location !== park.city) return false;
+                if (parkAltNorm) return normParkKey(p.alternativePark) === parkAltNorm;
+                return true;
+            }).length;
             let actionsHtml = '';
             if (isAdministrator) {
                 actionsHtml = `
-                    <button class="action-btn" aria-label="Edit" title="Edit Park" onclick="editPark('${encodeURIComponent(park.city)}', '${encodeURIComponent(park.name)}')"><i class="fa-solid fa-pen-to-square"></i></button>
-                    <button class="action-btn delete" aria-label="Delete" title="Delete Park" onclick="deletePark('${encodeURIComponent(park.city)}', '${encodeURIComponent(park.name)}')"><i class="fa-solid fa-trash"></i></button>
+                    <button class="action-btn" aria-label="Edit" title="Edit Park" onclick="editPark('${encodeURIComponent(park.city)}', '${encodeURIComponent(park.name)}', '${encodeURIComponent(park.id || '')}')"><i class="fa-solid fa-pen-to-square"></i></button>
+                    <button class="action-btn delete" aria-label="Delete" title="Delete Park" onclick="deletePark('${encodeURIComponent(park.city)}', '${encodeURIComponent(park.name)}', '${encodeURIComponent(park.id || '')}')"><i class="fa-solid fa-trash"></i></button>
                 `;
             } else {
                 actionsHtml = '<span style="color:var(--text-muted); font-size:0.8rem;"><i class="fa-solid fa-lock"></i> Protected</span>';
@@ -11517,6 +11663,7 @@ ON CONFLICT (username) DO NOTHING;`);
                 <td><span style="font-weight:600; font-size:0.84rem; color:var(--text-dark);">${escapeHtml(park.city)}</span></td>
                 <td><span style="font-size:0.82rem; color:var(--text-muted);">${escapeHtml(park.section || '-')}</span></td>
                 <td><strong style="color: #0f172a; font-size: 0.88rem; font-weight: 700; line-height: 1.25;">${escapeHtml(park.name)}</strong></td>
+                <td>${renderAlternativeParkCellHtml(park.alternativeParkList || park.alternativePark)}</td>
                 <td>${propCountDisplay}</td>
                 <td>${selectHtml}</td>
                 <td><span class="status-badge ${park.hidden ? '' : 'status-active'}" style="${park.hidden ? 'background-color:#f3f4f6; color:#6b7280;' : ''} padding:2px 8px; font-size:0.74rem;">${park.hidden ? 'Hidden' : 'Active'}</span></td>
@@ -11529,7 +11676,7 @@ ON CONFLICT (username) DO NOTHING;`);
         if (mainTableBody) {
             mainTableBody.innerHTML = '';
             if (filteredList.length === 0) {
-                mainTableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 2.5rem; color: var(--text-muted); font-size: 0.92rem;"><i class="fa-solid fa-circle-check" style="font-size: 2rem; margin-bottom: 0.5rem; color: #10b981; display: block;"></i>All parks currently have assigned specialist agents, or no unassigned parks match your search.</td></tr>`;
+                mainTableBody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 2.5rem; color: var(--text-muted); font-size: 0.92rem;"><i class="fa-solid fa-circle-check" style="font-size: 2rem; margin-bottom: 0.5rem; color: #10b981; display: block;"></i>All parks currently have assigned specialist agents, or no unassigned parks match your search.</td></tr>`;
             } else {
                 filteredList.forEach(p => mainTableBody.appendChild(createUnassignedRow(p)));
             }
@@ -11639,7 +11786,7 @@ ON CONFLICT (username) DO NOTHING;`);
         });
     });
 
-    window.deletePark = async function(encCity, encName) {
+    window.deletePark = async function(encCity, encName, encId) {
         if (currentUserRole !== 'Administrator') {
             alert('Only Administrator can delete parks.');
             return;
@@ -11647,56 +11794,70 @@ ON CONFLICT (username) DO NOTHING;`);
 
         const city = decodeURIComponent(encCity);
         const name = decodeURIComponent(encName);
-        if(confirm(`Are you sure you want to delete ${name}? Properties assigned to it will be un-assigned.`)) {
-            const targetPark = parks[city] ? parks[city].find(p => p.name === name) : null;
-            const targetId = targetPark && targetPark.id ? targetPark.id : name;
+        const parkIdArg = encId ? decodeURIComponent(encId) : '';
+        const targetPark = parks[city]
+            ? (parkIdArg ? parks[city].find(p => String(p.id || '') === parkIdArg) : parks[city].find(p => p.name === name))
+            : null;
+        const targetAlt = targetPark && targetPark.alternativePark ? String(targetPark.alternativePark).trim() : '';
+        const displayLabel = targetAlt ? `${name} (${targetAlt})` : name;
 
-            parks[city] = parks[city].filter(p => p.name !== name);
+        if(confirm(`Are you sure you want to delete ${displayLabel}? Properties assigned to it will be un-assigned.`)) {
+            const targetId = targetPark && targetPark.id ? String(targetPark.id) : '';
+
+            parks[city] = (parks[city] || []).filter(p => {
+                if (targetId && p.id) return String(p.id) !== targetId;
+                return !(p.name === name && normParkKey(p.alternativePark) === normParkKey(targetAlt));
+            });
             localStorage.setItem('industria_industrial_parks', JSON.stringify(parks));
-            if (typeof window.removeParkFromLocationDirectory === 'function') {
+            const stillHasSameName = (parks[city] || []).some(p => p.name.trim().toLowerCase() === name.trim().toLowerCase());
+            if (!stillHasSameName && typeof window.removeParkFromLocationDirectory === 'function') {
                 window.removeParkFromLocationDirectory(city, name);
             }
             
-            // Delete from Supabase Cloud Database
-            syncParkDeleteToSupabase(targetId);
+            // Delete from Supabase Cloud Database (by exact ID when available so sibling rows stay safe)
+            syncParkDeleteToSupabase(targetId || name, Boolean(targetId));
 
-            // Un-assign properties
+            // Un-assign properties belonging to this exact row
             properties.forEach(p => {
                 if (p.location === city && p.park === name) {
+                    if (stillHasSameName && targetAlt && normParkKey(p.alternativePark) !== normParkKey(targetAlt)) return;
+                    if (stillHasSameName && !targetAlt && normParkKey(p.alternativePark)) return;
                     p.park = '';
                     syncPropertyToSupabase(p);
                 }
             });
             localStorage.setItem('industria_properties', JSON.stringify(properties));
 
-            // Un-assign from agents
-            const allAgents = (typeof agents !== 'undefined' && Array.isArray(agents)) ? agents : safeJsonParse('industria_agents', []);
-            let agentsModified = false;
-            for (const a of allAgents) {
-                let thisAgentModified = false;
-                const normName = name.trim().toLowerCase();
-                if (Array.isArray(a.parks) && a.parks.some(p => (typeof p === 'string' ? p : (p && p.name ? p.name : '')).trim().toLowerCase() === normName)) {
-                    a.parks = a.parks.filter(p => (typeof p === 'string' ? p : (p && p.name ? p.name : '')).trim().toLowerCase() !== normName);
-                    thisAgentModified = true;
-                }
-                if (Array.isArray(a.assignedParks) && a.assignedParks.some(p => (typeof p === 'string' ? p : (p && p.name ? p.name : '')).trim().toLowerCase() === normName)) {
-                    a.assignedParks = a.assignedParks.filter(p => (typeof p === 'string' ? p : (p && p.name ? p.name : '')).trim().toLowerCase() !== normName);
-                    thisAgentModified = true;
-                }
-                if (thisAgentModified) {
-                    agentsModified = true;
-                    if (typeof syncAgentToSupabase === 'function') {
-                        await syncAgentToSupabase(a);
+            // Un-assign from agents only if no sibling park row with the same Park Name remains
+            if (!stillHasSameName) {
+                const allAgents = (typeof agents !== 'undefined' && Array.isArray(agents)) ? agents : safeJsonParse('industria_agents', []);
+                let agentsModified = false;
+                for (const a of allAgents) {
+                    let thisAgentModified = false;
+                    const normName = name.trim().toLowerCase();
+                    if (Array.isArray(a.parks) && a.parks.some(p => (typeof p === 'string' ? p : (p && p.name ? p.name : '')).trim().toLowerCase() === normName)) {
+                        a.parks = a.parks.filter(p => (typeof p === 'string' ? p : (p && p.name ? p.name : '')).trim().toLowerCase() !== normName);
+                        thisAgentModified = true;
+                    }
+                    if (Array.isArray(a.assignedParks) && a.assignedParks.some(p => (typeof p === 'string' ? p : (p && p.name ? p.name : '')).trim().toLowerCase() === normName)) {
+                        a.assignedParks = a.assignedParks.filter(p => (typeof p === 'string' ? p : (p && p.name ? p.name : '')).trim().toLowerCase() !== normName);
+                        thisAgentModified = true;
+                    }
+                    if (thisAgentModified) {
+                        agentsModified = true;
+                        if (typeof syncAgentToSupabase === 'function') {
+                            await syncAgentToSupabase(a);
+                        }
                     }
                 }
-            }
-            if (agentsModified) {
-                safeLocalStorageSet('industria_agents', JSON.stringify(allAgents));
-                if (typeof agents !== 'undefined') agents = allAgents;
-                if (typeof window !== 'undefined' && typeof window.renderAgentsTable === 'function') {
-                    window.renderAgentsTable();
-                } else if (typeof renderAgentsTable === 'function') {
-                    renderAgentsTable();
+                if (agentsModified) {
+                    safeLocalStorageSet('industria_agents', JSON.stringify(allAgents));
+                    if (typeof agents !== 'undefined') agents = allAgents;
+                    if (typeof window !== 'undefined' && typeof window.renderAgentsTable === 'function') {
+                        window.renderAgentsTable();
+                    } else if (typeof renderAgentsTable === 'function') {
+                        renderAgentsTable();
+                    }
                 }
             }
             if (typeof window.logDashboardActivity === 'function') {
@@ -11721,15 +11882,18 @@ ON CONFLICT (username) DO NOTHING;`);
         }
     };
 
-    window.editPark = function(encCity, encName) {
+    window.editPark = function(encCity, encName, encId) {
         if (currentUserRole !== 'Administrator') {
             alert('Only Administrator can edit parks.');
             return;
         }
         const city = decodeURIComponent(encCity);
         const name = decodeURIComponent(encName);
+        const parkIdArg = encId ? decodeURIComponent(encId) : '';
         
-        const park = parks[city] ? parks[city].find(p => p.name === name) : null;
+        const park = parks[city]
+            ? (parkIdArg ? parks[city].find(p => String(p.id || '') === parkIdArg) : parks[city].find(p => p.name === name))
+            : null;
         if(!park) return;
 
         document.getElementById('park-modal-title').innerText = 'Edit Park';
@@ -11738,9 +11902,13 @@ ON CONFLICT (username) DO NOTHING;`);
             if (!park.refId) ensureParkRefIds(parks);
             parkRefSlot.innerHTML = renderRefIdBadgeHtml(park.refId, 'park');
         }
-        document.getElementById('editParkOriginalName').value = name;
+        document.getElementById('editParkOriginalName').value = park.name;
         const origCityInput = document.getElementById('editParkOriginalCity');
         if (origCityInput) origCityInput.value = city;
+        const origIdInput = document.getElementById('editParkOriginalId');
+        if (origIdInput) origIdInput.value = park.id || '';
+        const origAltInput = document.getElementById('editParkOriginalAlt');
+        if (origAltInput) origAltInput.value = park.alternativePark || '';
 
         const citySelect = document.getElementById('parkCity');
         if (citySelect) {
@@ -11750,6 +11918,8 @@ ON CONFLICT (username) DO NOTHING;`);
 
         document.getElementById('parkSection').value = park.section || '';
         document.getElementById('parkName').value = park.name;
+        const parkAltEl = document.getElementById('parkAlternativeName');
+        if (parkAltEl) parkAltEl.value = park.alternativePark || '';
         document.getElementById('parkStatus').value = park.hidden ? 'hidden' : 'active';
         const parkLatEl = document.getElementById('parkLat');
         const parkLngEl = document.getElementById('parkLng');
@@ -11764,9 +11934,13 @@ ON CONFLICT (username) DO NOTHING;`);
         if (remarksGroup) remarksGroup.style.display = 'none';
         const submitBtn = document.getElementById('save-park-submit-btn');
         if (submitBtn) submitBtn.innerHTML = 'Save Park';
+        const dupMsgEl = document.getElementById('park-duplicate-msg');
+        if (dupMsgEl) dupMsgEl.style.display = 'none';
+        const dupEditBtnEl = document.getElementById('park-duplicate-edit-btn');
+        if (dupEditBtnEl) dupEditBtnEl.style.display = 'none';
 
         populateParkAgentsDropdown(null, name);
-        renderParkProperties(city, name);
+        renderParkProperties(city, park.name, park.alternativePark || '');
         openParkModal();
     };
 
@@ -11798,10 +11972,16 @@ ON CONFLICT (username) DO NOTHING;`);
         if (lockedNote) lockedNote.style.display = 'none';
         const origCityInput = document.getElementById('editParkOriginalCity');
         if (origCityInput) origCityInput.value = '';
+        const origIdInput = document.getElementById('editParkOriginalId');
+        if (origIdInput) origIdInput.value = '';
+        const origAltInput = document.getElementById('editParkOriginalAlt');
+        if (origAltInput) origAltInput.value = '';
         const adminSubmitGroup = document.getElementById('admin-submit-mode-group');
         if (adminSubmitGroup) adminSubmitGroup.style.display = 'none';
         const dupMsg = document.getElementById('park-duplicate-msg');
         if (dupMsg) dupMsg.style.display = 'none';
+        const dupEditBtn = document.getElementById('park-duplicate-edit-btn');
+        if (dupEditBtn) dupEditBtn.style.display = 'none';
         const conflictMsg = document.getElementById('park-agent-conflict-msg');
         if (conflictMsg) conflictMsg.style.display = 'none';
         const roleBadge = document.getElementById('park-modal-role-badge');
@@ -11831,6 +12011,10 @@ ON CONFLICT (username) DO NOTHING;`);
         document.getElementById('editParkOriginalName').value = '';
         const origCityInput = document.getElementById('editParkOriginalCity');
         if (origCityInput) origCityInput.value = '';
+        const origIdInput = document.getElementById('editParkOriginalId');
+        if (origIdInput) origIdInput.value = '';
+        const origAltInput = document.getElementById('editParkOriginalAlt');
+        if (origAltInput) origAltInput.value = '';
 
         const citySelect = document.getElementById('parkCity');
         if (citySelect) {
@@ -11927,6 +12111,10 @@ ON CONFLICT (username) DO NOTHING;`);
     if (parkNameInput) {
         parkNameInput.addEventListener('input', validateParkModalInputs);
     }
+    const parkAltNameInput = document.getElementById('parkAlternativeName');
+    if (parkAltNameInput) {
+        parkAltNameInput.addEventListener('input', validateParkModalInputs);
+    }
     const parkAgentInput = document.getElementById('parkAgent');
     if (parkAgentInput) {
         parkAgentInput.addEventListener('change', validateParkModalInputs);
@@ -11935,22 +12123,50 @@ ON CONFLICT (username) DO NOTHING;`);
     function validateParkModalInputs() {
         const city = document.getElementById('parkCity') ? document.getElementById('parkCity').value : '';
         const name = document.getElementById('parkName') ? document.getElementById('parkName').value.trim() : '';
+        const altName = document.getElementById('parkAlternativeName') ? document.getElementById('parkAlternativeName').value.trim() : '';
         const originalName = document.getElementById('editParkOriginalName') ? document.getElementById('editParkOriginalName').value : '';
+        const originalId = document.getElementById('editParkOriginalId') ? document.getElementById('editParkOriginalId').value : '';
         const agentId = document.getElementById('parkAgent') ? document.getElementById('parkAgent').value : '';
 
         const dupMsg = document.getElementById('park-duplicate-msg');
         const dupText = document.getElementById('park-duplicate-text');
+        const dupEditBtn = document.getElementById('park-duplicate-edit-btn');
         if (dupMsg && dupText) {
             if (city && name) {
-                const dupCheck = checkParkDuplication(city, name, originalName);
+                const dupCheck = checkParkDuplication(city, name, originalName, null, altName, originalId);
                 if (dupCheck.isDuplicate) {
                     dupText.textContent = dupCheck.error;
                     dupMsg.style.display = 'block';
+                    if (dupEditBtn) {
+                        const canEditExisting = currentUserRole === 'Administrator' && dupCheck.existingPark;
+                        if (canEditExisting) {
+                            const exCity = dupCheck.existingPark.city;
+                            const exName = dupCheck.existingPark.name;
+                            const exId = dupCheck.existingPark.id || '';
+                            dupEditBtn.style.display = 'inline-flex';
+                            dupEditBtn.onclick = () => {
+                                window.editPark(encodeURIComponent(exCity), encodeURIComponent(exName), encodeURIComponent(exId));
+                                const altInput = document.getElementById('parkAlternativeName');
+                                if (altInput) setTimeout(() => altInput.focus(), 60);
+                            };
+                        } else {
+                            dupEditBtn.style.display = 'none';
+                            dupEditBtn.onclick = null;
+                        }
+                    }
                 } else {
                     dupMsg.style.display = 'none';
+                    if (dupEditBtn) {
+                        dupEditBtn.style.display = 'none';
+                        dupEditBtn.onclick = null;
+                    }
                 }
             } else {
                 dupMsg.style.display = 'none';
+                if (dupEditBtn) {
+                    dupEditBtn.style.display = 'none';
+                    dupEditBtn.onclick = null;
+                }
             }
         }
 
@@ -12028,7 +12244,7 @@ ON CONFLICT (username) DO NOTHING;`);
         }
     };
 
-    function renderParkProperties(city, currentParkName) {
+    function renderParkProperties(city, currentParkName, currentAltPark) {
         const container = document.getElementById('park-properties-container');
         if (!container) return;
         if (!city) {
@@ -12047,6 +12263,7 @@ ON CONFLICT (username) DO NOTHING;`);
         }
 
         const curNorm = String(currentParkName || '').trim().toLowerCase();
+        const curAltNorm = normParkKey(currentAltPark);
 
         let html = '';
         html += '<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:0.45rem 0.65rem; margin-bottom:0.65rem; display:flex; align-items:center; gap:0.45rem;">' +
@@ -12056,19 +12273,21 @@ ON CONFLICT (username) DO NOTHING;`);
         cityProps.forEach(p => {
             const propPark = String(p.park || '').trim();
             const propParkNorm = propPark.toLowerCase();
-            const isLinkedToThis = curNorm !== '' && propParkNorm === curNorm;
+            const propAltNorm = normParkKey(p.alternativePark);
+            const isLinkedToThis = curNorm !== '' && propParkNorm === curNorm && (curAltNorm ? propAltNorm === curAltNorm : propAltNorm === '');
             const isLinkedToOther = propPark !== '' && !isLinkedToThis;
 
             if (isLinkedToOther) {
+                const linkedLabel = p.alternativePark ? `${propPark} (${p.alternativePark})` : propPark;
                 // Property is already linked to another park: show 'X' box and 'Linked to {Park}' badge. Strictly non-clickable.
                 html += `
-                    <div style="display:flex; align-items:center; gap:0.6rem; padding:0.42rem 0.65rem; border-radius:6px; border:1px solid #e2e8f0; background:#f8fafc; opacity:0.8; cursor:not-allowed; margin-bottom:4px;" title="Exclusively linked to ${escapeHtml(propPark)}. Each property can only be linked to 1 park.">
+                    <div style="display:flex; align-items:center; gap:0.6rem; padding:0.42rem 0.65rem; border-radius:6px; border:1px solid #e2e8f0; background:#f8fafc; opacity:0.8; cursor:not-allowed; margin-bottom:4px;" title="Exclusively linked to ${escapeHtml(linkedLabel)}. Each property can only be linked to 1 park.">
                         <span style="width:17px; height:17px; min-width:17px; border-radius:4px; background:#fee2e2; border:1.5px solid #f87171; color:#dc2626; display:inline-flex; align-items:center; justify-content:center; font-size:0.68rem; font-weight:900; flex-shrink:0;">
                             <i class="fa-solid fa-xmark"></i>
                         </span>
                         <span class="prop-title-span" style="font-size:0.85rem; font-weight:500; color:#64748b; line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:280px;" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</span>
                         <span class="prop-status-badge" style="font-size:0.71rem; font-weight:600; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:12px; padding:2px 8px; margin-left:auto; display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
-                            <i class="fa-solid fa-xmark" style="font-size:0.65rem;"></i> Linked to ${escapeHtml(propPark)}
+                            <i class="fa-solid fa-xmark" style="font-size:0.65rem;"></i> Linked to ${escapeHtml(linkedLabel)}
                         </span>
                     </div>
                 `;
@@ -12104,7 +12323,10 @@ ON CONFLICT (username) DO NOTHING;`);
         const city = origCity || (citySelect ? citySelect.value : '');
         const section = document.getElementById('parkSection').value.trim();
         const newName = document.getElementById('parkName').value.trim();
+        const alternativePark = document.getElementById('parkAlternativeName') ? document.getElementById('parkAlternativeName').value.trim() : '';
         const originalName = document.getElementById('editParkOriginalName').value;
+        const originalId = document.getElementById('editParkOriginalId') ? document.getElementById('editParkOriginalId').value : '';
+        const originalAlt = document.getElementById('editParkOriginalAlt') ? document.getElementById('editParkOriginalAlt').value : '';
         const isHidden = document.getElementById('parkStatus').value === 'hidden';
         const rawParkLat = document.getElementById('parkLat') ? parseFloat(document.getElementById('parkLat').value.trim()) : NaN;
         const rawParkLng = document.getElementById('parkLng') ? parseFloat(document.getElementById('parkLng').value.trim()) : NaN;
@@ -12116,10 +12338,19 @@ ON CONFLICT (username) DO NOTHING;`);
             return;
         }
 
-        // 1. DUPLICATION CHECK (Strict Prevention)
-        const dupCheck = checkParkDuplication(city, newName, originalName);
+        // 1. DUPLICATION CHECK (Strict Prevention on same Park Name + same Alternative Park)
+        const dupCheck = checkParkDuplication(city, newName, originalName, null, alternativePark, originalId);
         if (dupCheck.isDuplicate) {
-            alert('⚠️ ' + dupCheck.error);
+            if (currentUserRole === 'Administrator' && dupCheck.existingPark) {
+                const switchToEdit = confirm('⚠️ ' + dupCheck.error + '\n\nClick OK to edit the existing park instead.');
+                if (switchToEdit) {
+                    window.editPark(encodeURIComponent(dupCheck.existingPark.city), encodeURIComponent(dupCheck.existingPark.name), encodeURIComponent(dupCheck.existingPark.id || ''));
+                    const altInput = document.getElementById('parkAlternativeName');
+                    if (altInput) setTimeout(() => altInput.focus(), 60);
+                }
+            } else {
+                alert('⚠️ ' + dupCheck.error);
+            }
             return;
         }
 
@@ -12171,6 +12402,7 @@ ON CONFLICT (username) DO NOTHING;`);
                 city: city,
                 section: section,
                 name: newName,
+                alternativePark: alternativePark,
                 agentId: selectedAgentId,
                 agentName: selectedAgentName,
                 propertyIds: checkedProps,
@@ -12197,11 +12429,14 @@ ON CONFLICT (username) DO NOTHING;`);
         if (!parks[city]) parks[city] = [];
         
         let targetParkObj = null;
-        if (originalName) {
-            // Edit existing
-            const parkIndex = parks[city].findIndex(p => p.name === originalName);
+        if (originalId || originalName) {
+            // Edit existing row (match by ID first so multiple rows sharing Park Name never collide)
+            const parkIndex = originalId
+                ? parks[city].findIndex(p => String(p.id || '') === String(originalId))
+                : parks[city].findIndex(p => p.name === originalName && normParkKey(p.alternativePark) === normParkKey(originalAlt));
             if (parkIndex > -1) {
                 parks[city][parkIndex].name = newName;
+                parks[city][parkIndex].alternativePark = alternativePark;
                 parks[city][parkIndex].section = section;
                 parks[city][parkIndex].hidden = isHidden;
                 parks[city][parkIndex].lat = parkLatVal;
@@ -12209,10 +12444,12 @@ ON CONFLICT (username) DO NOTHING;`);
                 targetParkObj = parks[city][parkIndex];
             }
         } else {
+            const altSlug = normParkKey(alternativePark);
             targetParkObj = {
-                id: `park_${city.toLowerCase().replace(/\s+/g, '_')}_${newName.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+                id: `park_${city.toLowerCase().replace(/\s+/g, '_')}_${newName.toLowerCase().replace(/[^a-z0-9]/g, '_')}${altSlug ? '_' + altSlug : ''}`,
                 refId: generateNextParkRefId(parks),
                 name: newName,
+                alternativePark: alternativePark,
                 section: section,
                 hidden: isHidden,
                 lat: parkLatVal,
@@ -12274,14 +12511,17 @@ ON CONFLICT (username) DO NOTHING;`);
 
         // Update properties assigned
         const checkboxes = document.querySelectorAll('.park-prop-checkbox');
+        const origAltNorm = normParkKey(originalAlt);
         properties.forEach(p => {
             if (p.location === city) {
                 const checkbox = Array.from(checkboxes).find(cb => String(cb.value) === String(p.id));
                 if (checkbox) {
                     if (checkbox.checked) {
                         p.park = newName;
+                        if (alternativePark) p.alternativePark = alternativePark;
+                        else if (originalId && normParkKey(p.alternativePark) === origAltNorm) p.alternativePark = '';
                         syncPropertyToSupabase(p);
-                    } else if (p.park === originalName && originalName !== '') {
+                    } else if (p.park === originalName && originalName !== '' && (!origAltNorm || normParkKey(p.alternativePark) === origAltNorm)) {
                         p.park = '';
                         syncPropertyToSupabase(p);
                     }

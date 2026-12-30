@@ -945,16 +945,53 @@ function discoverAllParkDirectoryEntries(parks, activeProperties, opts = {}) {
  * Returns footer featured parks list strictly from live Supabase parks & active properties.
  */
 function getFooterFeaturedParks(parks, activeProperties, opts = {}) {
-    const entries = discoverAllParkDirectoryEntries(parks, activeProperties, opts);
-    return entries.map(entry => ({
-        label: entry.slug === 'i-parc-2-shah-alam'
+    const safeParks = Array.isArray(parks) ? parks : [];
+    const entries = discoverAllParkDirectoryEntries(safeParks, activeProperties, opts);
+    const out = [];
+    const seenLabels = new Set();
+
+    const pushPill = (label, href, citySlug) => {
+        const clean = String(label || '').trim();
+        const key = clean.toLowerCase();
+        if (!clean || seenLabels.has(key)) return;
+        seenLabels.add(key);
+        out.push({ label: clean, href, citySlug });
+    };
+
+    for (const entry of entries) {
+        const primaryLabel = entry.slug === 'i-parc-2-shah-alam'
             ? 'i-Parc 2 @ Shah Alam'
             : (entry.name.toLowerCase().includes(entry.city.toLowerCase()) || entry.name.length > 22
                 ? entry.name
-                : entry.displayName),
-        href: `/parks/${entry.slug}`,
-        citySlug: entry.citySlug
-    }));
+                : entry.displayName);
+        const href = `/parks/${entry.slug}`;
+        pushPill(primaryLabel, href, entry.citySlug);
+
+        // Include Alternative Parks from matching live park rows & active listings
+        const entryNameNorm = String(entry.name || '').trim().toLowerCase();
+        const addAltRaw = (raw) => {
+            if (!raw) return;
+            String(raw).split(/[,;\n]+/).forEach(part => {
+                const clean = part.trim();
+                if (!clean || clean.toLowerCase() === entryNameNorm) return;
+                const altSlug = slugify(clean);
+                const altHref = altSlug ? `${href}?alt=${encodeURIComponent(altSlug)}` : href;
+                pushPill(clean, altHref, entry.citySlug);
+            });
+        };
+
+        for (const pk of safeParks) {
+            if (!pk || pk.hidden || !pk.name) continue;
+            if (!parksMatchLoose(pk.name, entry.name)) continue;
+            addAltRaw(pk.alternative_park || (pk.specs && pk.specs.alternativePark));
+        }
+        for (const prop of (Array.isArray(entry.activeListings) ? entry.activeListings : [])) {
+            if (!prop) continue;
+            addAltRaw(prop.alternativePark || (prop.specs && prop.specs.alternativePark));
+        }
+    }
+
+    return out;
 }
 
 module.exports = {

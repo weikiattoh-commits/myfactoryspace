@@ -350,6 +350,52 @@
             return result;
         }
 
+        function getParkAltNamesMap() {
+            var map = {};
+            function addEntry(parkName, altRaw) {
+                var pKey = String(parkName || '').trim().toLowerCase();
+                if (!pKey || !altRaw) return;
+                if (!map[pKey]) map[pKey] = [];
+                String(altRaw).split(/[,;\n]+/).forEach(function(part) {
+                    var clean = part.trim();
+                    var cKey = clean.toLowerCase();
+                    if (!clean || cKey === pKey) return;
+                    if (!map[pKey].some(function(x) { return x.toLowerCase() === cKey; })) {
+                        map[pKey].push(clean);
+                    }
+                });
+            }
+            try {
+                var rawParks = localStorage.getItem('industria_industrial_parks');
+                if (rawParks) {
+                    var pObj = JSON.parse(rawParks);
+                    for (var city in pObj) {
+                        if (Array.isArray(pObj[city])) {
+                            pObj[city].forEach(function(p) {
+                                if (p && typeof p === 'object' && p.name && p.alternativePark) {
+                                    addEntry(p.name, p.alternativePark);
+                                }
+                            });
+                        }
+                    }
+                }
+            } catch(e) {}
+            try {
+                var rawProps = localStorage.getItem('industria_properties');
+                if (rawProps) {
+                    var propsArr = JSON.parse(rawProps);
+                    if (Array.isArray(propsArr)) {
+                        propsArr.forEach(function(pr) {
+                            if (pr && pr.park && pr.alternativePark) {
+                                addEntry(pr.park, pr.alternativePark);
+                            }
+                        });
+                    }
+                }
+            } catch(e) {}
+            return map;
+        }
+
         /* ---- dynamic badge update when clicking park checkbox ---- */
         window.handleParkCheckboxChange = function(cb, otherAgentName) {
             var label = cb.closest('label');
@@ -424,7 +470,8 @@
 
                 rows.forEach(function(row) {
                     var parkName = (row.getAttribute('data-park') || '').toLowerCase();
-                    var matches = !q || parkName.indexOf(q) !== -1 || cityName.indexOf(q) !== -1;
+                    var altPark = (row.getAttribute('data-alt-park') || '').toLowerCase();
+                    var matches = !q || parkName.indexOf(q) !== -1 || altPark.indexOf(q) !== -1 || cityName.indexOf(q) !== -1;
                     row.style.display = matches ? 'flex' : 'none';
                     if (matches) groupVisible++;
                 });
@@ -497,6 +544,7 @@
             } catch(e) {}
 
             var groups = getParksList();
+            var altMap = getParkAltNamesMap();
             var cities = Object.keys(groups);
 
             if (cities.length === 0) {
@@ -533,6 +581,11 @@
 
                 parkNames.forEach(function(parkName) {
                     var targetLower = parkName.trim().toLowerCase();
+                    var altNames = altMap[targetLower] || [];
+                    var altJoined = altNames.join(' · ');
+                    var altSubHtml = altNames.length > 0
+                        ? '<small style="display:block;font-size:0.7rem;font-weight:500;color:#64748b;line-height:1.25;margin-top:1px;">Alt: ' + escapeHtml(altJoined) + '</small>'
+                        : '';
                     var isChecked = selectedNames.some(function(sn) {
                         return sn === targetLower;
                     });
@@ -541,11 +594,11 @@
 
                     // If assigned to another person, display an 'X' box and 'Handled by {person}' badge. Strictly non-clickable.
                     if (otherAgent && !isChecked) {
-                        html += '<div class="agent-park-disabled-row" data-park="' + escapeHtml(parkName).toLowerCase() + '" data-city="' + escapeHtml(city).toLowerCase() + '" title="Exclusively handled by ' + escapeHtml(otherAgent.name) + '. Each park can only be handled by 1 specialist agent.">' +
+                        html += '<div class="agent-park-disabled-row" data-park="' + escapeHtml(parkName).toLowerCase() + '" data-alt-park="' + escapeHtml(altJoined).toLowerCase() + '" data-city="' + escapeHtml(city).toLowerCase() + '" title="Exclusively handled by ' + escapeHtml(otherAgent.name) + '. Each park can only be handled by 1 specialist agent.">' +
                             '<span class="occupied-icon">' +
                                 '<i class="fa-solid fa-xmark"></i>' +
                             '</span>' +
-                            '<span class="park-name-span">' + escapeHtml(parkName) + '</span>' +
+                            '<span class="park-name-span" style="display:flex;flex-direction:column;"><span>' + escapeHtml(parkName) + '</span>' + altSubHtml + '</span>' +
                             '<span class="park-status-badge badge-occupied">' +
                                 '<i class="fa-solid fa-user-lock" style="font-size:0.65rem;"></i> <span class="badge-text-full">Handled by ' + escapeHtml(otherAgent.name) + '</span><span class="badge-text-mobile">' + escapeHtml(otherAgent.name) + '</span>' +
                             '</span>' +
@@ -570,13 +623,13 @@
 
                     var checkedClass = isChecked ? ' checked' : '';
 
-                    html += '<label for="' + safeId + '" class="agent-park-row' + checkedClass + '" data-park="' + escapeHtml(parkName).toLowerCase() + '" data-city="' + escapeHtml(city).toLowerCase() + '" style="cursor:' + cursorStyle + ';" ' +
+                    html += '<label for="' + safeId + '" class="agent-park-row' + checkedClass + '" data-park="' + escapeHtml(parkName).toLowerCase() + '" data-alt-park="' + escapeHtml(altJoined).toLowerCase() + '" data-city="' + escapeHtml(city).toLowerCase() + '" style="cursor:' + cursorStyle + ';" ' +
                         (isAdmin ? 'onmouseover="if(!this.querySelector(\'input\').checked) this.style.borderColor=\'#93c5fd\'" onmouseout="if(!this.querySelector(\'input\').checked) this.style.borderColor=\'#e2e8f0\'"' : '') + '>' +
                         '<input type="checkbox" id="' + safeId + '" name="agentPark" value="' + parkName.replace(/"/g, '&quot;') + '"' +
                         (isChecked ? ' checked="checked"' : '') + disabledAttr +
                         ' onchange="handleParkCheckboxChange(this)"' +
                         ' style="cursor:' + cursorStyle + ';">' +
-                        '<span class="park-name-span">' + escapeHtml(parkName) + '</span>' +
+                        '<span class="park-name-span" style="display:flex;flex-direction:column;"><span>' + escapeHtml(parkName) + '</span>' + altSubHtml + '</span>' +
                         statusBadge +
                     '</label>';
                 });
@@ -613,6 +666,52 @@
             var result = [];
             checkboxes.forEach(function(cb) { result.push(cb.value); });
             return result;
+        }
+
+        function getParkAltNamesMap() {
+            var map = {};
+            function addEntry(parkName, altRaw) {
+                var pKey = String(parkName || '').trim().toLowerCase();
+                if (!pKey || !altRaw) return;
+                if (!map[pKey]) map[pKey] = [];
+                String(altRaw).split(/[,;\n]+/).forEach(function(part) {
+                    var clean = part.trim();
+                    var cKey = clean.toLowerCase();
+                    if (!clean || cKey === pKey) return;
+                    if (!map[pKey].some(function(x) { return x.toLowerCase() === cKey; })) {
+                        map[pKey].push(clean);
+                    }
+                });
+            }
+            try {
+                var rawParks = localStorage.getItem('industria_industrial_parks');
+                if (rawParks) {
+                    var pObj = JSON.parse(rawParks);
+                    for (var city in pObj) {
+                        if (Array.isArray(pObj[city])) {
+                            pObj[city].forEach(function(p) {
+                                if (p && typeof p === 'object' && p.name && p.alternativePark) {
+                                    addEntry(p.name, p.alternativePark);
+                                }
+                            });
+                        }
+                    }
+                }
+            } catch(e) {}
+            try {
+                var rawProps = localStorage.getItem('industria_properties');
+                if (rawProps) {
+                    var propsArr = JSON.parse(rawProps);
+                    if (Array.isArray(propsArr)) {
+                        propsArr.forEach(function(pr) {
+                            if (pr && pr.park && pr.alternativePark) {
+                                addEntry(pr.park, pr.alternativePark);
+                            }
+                        });
+                    }
+                }
+            } catch(e) {}
+            return map;
         }
 
         function setMandatoryOnboardingUI(isMandatory, info) {

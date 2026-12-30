@@ -1059,14 +1059,15 @@
                             <table class="data-table">
                                 <thead>
                                     <tr>
-                                        <th class="sortable-park" data-sort="refId" style="width: 10%; cursor: pointer; user-select: none; white-space: nowrap;">Ref ID <i class="fa-solid fa-sort"></i></th>
-                                        <th class="sortable-park" data-sort="city" style="width: 11%; cursor: pointer; user-select: none;">City <i class="fa-solid fa-sort"></i></th>
-                                        <th class="sortable-park" data-sort="section" style="width: 10%; cursor: pointer; user-select: none;">Section <i class="fa-solid fa-sort"></i></th>
-                                        <th class="sortable-park" data-sort="name" style="width: 26%; cursor: pointer; user-select: none;">Park Name <i class="fa-solid fa-sort"></i></th>
-                                        <th style="width: 10%;">Properties</th>
-                                        <th class="sortable-park" data-sort="agent" style="width: 19%; cursor: pointer; user-select: none; padding-right: 0.4rem;">Assigned Specialist <i class="fa-solid fa-sort"></i></th>
-                                        <th style="width: 7%; padding-left: 0.4rem; padding-right: 0.5rem;">Status</th>
-                                        <th style="width: 7%; padding-left: 0.5rem;">Actions</th>
+                                        <th class="sortable-park" data-sort="refId" style="width: 9%; cursor: pointer; user-select: none; white-space: nowrap;">Ref ID <i class="fa-solid fa-sort"></i></th>
+                                        <th class="sortable-park" data-sort="city" style="width: 10%; cursor: pointer; user-select: none;">City <i class="fa-solid fa-sort"></i></th>
+                                        <th class="sortable-park" data-sort="section" style="width: 9%; cursor: pointer; user-select: none;">Section <i class="fa-solid fa-sort"></i></th>
+                                        <th class="sortable-park" data-sort="name" style="width: 19%; cursor: pointer; user-select: none;">Park Name <i class="fa-solid fa-sort"></i></th>
+                                        <th class="sortable-park" data-sort="alternativePark" style="width: 18%; cursor: pointer; user-select: none;">Alternative Park <i class="fa-solid fa-sort"></i></th>
+                                        <th style="width: 8%;">Properties</th>
+                                        <th class="sortable-park" data-sort="agent" style="width: 15%; cursor: pointer; user-select: none; padding-right: 0.4rem;">Assigned Specialist <i class="fa-solid fa-sort"></i></th>
+                                        <th style="width: 6%; padding-left: 0.4rem; padding-right: 0.5rem;">Status</th>
+                                        <th style="width: 6%; padding-left: 0.5rem;">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody id="parks-table-body">
@@ -1107,6 +1108,7 @@
                                         <th>City</th>
                                         <th>Section</th>
                                         <th>Proposed Park Name</th>
+                                        <th>Alternative Park</th>
                                         <th>Assigned Specialist</th>
                                         <th>Submitted By</th>
                                         <th>Validation Status</th>
@@ -1164,14 +1166,15 @@
                             <table class="data-table">
                                 <thead>
                                     <tr>
-                                        <th class="sortable-unassigned-park" data-sort="refId" style="width: 10%; cursor: pointer; user-select: none; white-space: nowrap;">Ref ID <i class="fa-solid fa-sort"></i></th>
-                                        <th class="sortable-unassigned-park" data-sort="city" style="width: 11%; cursor: pointer; user-select: none;">City <i class="fa-solid fa-sort"></i></th>
-                                        <th class="sortable-unassigned-park" data-sort="section" style="width: 10%; cursor: pointer; user-select: none;">Section <i class="fa-solid fa-sort"></i></th>
-                                        <th class="sortable-unassigned-park" data-sort="name" style="width: 26%; cursor: pointer; user-select: none;">Park Name <i class="fa-solid fa-sort"></i></th>
-                                        <th style="width: 10%;">Properties</th>
-                                        <th style="width: 20%;">Assign Specialist</th>
+                                        <th class="sortable-unassigned-park" data-sort="refId" style="width: 9%; cursor: pointer; user-select: none; white-space: nowrap;">Ref ID <i class="fa-solid fa-sort"></i></th>
+                                        <th class="sortable-unassigned-park" data-sort="city" style="width: 10%; cursor: pointer; user-select: none;">City <i class="fa-solid fa-sort"></i></th>
+                                        <th class="sortable-unassigned-park" data-sort="section" style="width: 9%; cursor: pointer; user-select: none;">Section <i class="fa-solid fa-sort"></i></th>
+                                        <th class="sortable-unassigned-park" data-sort="name" style="width: 19%; cursor: pointer; user-select: none;">Park Name <i class="fa-solid fa-sort"></i></th>
+                                        <th class="sortable-unassigned-park" data-sort="alternativePark" style="width: 18%; cursor: pointer; user-select: none;">Alternative Park <i class="fa-solid fa-sort"></i></th>
+                                        <th style="width: 8%;">Properties</th>
+                                        <th style="width: 15%;">Assign Specialist</th>
                                         <th style="width: 6%;">Status</th>
-                                        <th style="width: 7%;">Actions</th>
+                                        <th style="width: 6%;">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody id="parks-unassigned-table-body">
@@ -5751,7 +5754,7 @@ NOTIFY pgrst, 'reload schema';</pre>
                                         </div>
                                     </div>
 
-                                    <!-- Park (Dynamic) & Road -->
+                                    <!-- Park (Dynamic) & Alternative Park -->
                                     <div class="prop-park-road-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
                                         <div class="form-group" id="propParkGroup" style="display: none; margin-bottom: 0;">
                                             <label style="display: flex; justify-content: space-between;">
@@ -5765,15 +5768,28 @@ NOTIFY pgrst, 'reload schema';</pre>
                                                 </select>
                                             </div>
                                         </div>
-                                        <div class="form-group" style="margin-bottom: 0; grid-column: span 1;">
-                                            <label class="prop-road-label">
-                                                <span>Road / Street</span>
-                                                <span id="prop-primary-road-pin-badge" style="display: none; font-size: 0.68rem; color: #047857; background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 999px; padding: 1px 7px; font-weight: 700; max-width: 145px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="1st road captured for Map Pin"></span>
+                                        <div class="form-group" id="propAlternativeParkGroup" style="margin-bottom: 0;">
+                                            <label for="propAlternativePark" style="display: flex; justify-content: space-between; align-items: center; gap: 0.4rem;">
+                                                <span>Alternative Park <span style="font-weight: normal; color: var(--text-muted); font-size: 0.72rem;">(Optional)</span></span>
+                                                <span id="prop-alt-park-sync-hint" style="display: none; font-size: 0.68rem; color: #0284c7; font-weight: 600; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>
                                             </label>
                                             <div class="input-prefix-box">
-                                                <span class="input-prefix-icon"><i class="fa-solid fa-road"></i></span>
-                                                <input type="text" id="propRoad" class="form-control" placeholder="e.g. Jalan Subang 1">
+                                                <span class="input-prefix-icon"><i class="fa-solid fa-tags"></i></span>
+                                                <input type="text" id="propAlternativePark" list="propAlternativeParkOptions" class="form-control" placeholder="Select or type alternative park...">
+                                                <datalist id="propAlternativeParkOptions"></datalist>
                                             </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Road / Street -->
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label class="prop-road-label">
+                                            <span>Road / Street</span>
+                                            <span id="prop-primary-road-pin-badge" style="display: none; font-size: 0.68rem; color: #047857; background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 999px; padding: 1px 7px; font-weight: 700; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="1st road captured for Map Pin"></span>
+                                        </label>
+                                        <div class="input-prefix-box">
+                                            <span class="input-prefix-icon"><i class="fa-solid fa-road"></i></span>
+                                            <input type="text" id="propRoad" class="form-control" placeholder="e.g. Jalan Subang 1">
                                         </div>
                                     </div>
 
@@ -6250,6 +6266,8 @@ NOTIFY pgrst, 'reload schema';</pre>
                 <form id="park-form" style="display: flex; flex-direction: column; gap: 0;">
                     <input type="hidden" id="editParkOriginalName">
                     <input type="hidden" id="editParkOriginalCity">
+                    <input type="hidden" id="editParkOriginalId">
+                    <input type="hidden" id="editParkOriginalAlt">
                     
                     <div id="park-modal-role-badge" style="display: none; padding: 0.55rem 0.85rem; border-radius: 10px; font-size: 0.82rem; background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe; margin-bottom: 1rem;">
                         <i class="fa-solid fa-shield-halved" style="margin-right: 5px;"></i> <strong id="park-modal-role-title">Supervisor Submission:</strong> <span id="park-modal-role-desc">Submitting will send this park for Administrator review &amp; approval.</span>
@@ -6272,7 +6290,12 @@ NOTIFY pgrst, 'reload schema';</pre>
                     </div>
 
                     <div id="park-duplicate-msg" style="display: none; font-size: 0.82rem; color: #b91c1c; background: #fef2f2; border: 1px solid #fca5a5; padding: 0.6rem 0.85rem; border-radius: 10px; margin-bottom: 1rem;">
-                        <i class="fa-solid fa-triangle-exclamation" style="margin-right: 5px;"></i> <span id="park-duplicate-text"></span>
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+                            <span><i class="fa-solid fa-triangle-exclamation" style="margin-right: 5px;"></i> <span id="park-duplicate-text"></span></span>
+                            <button type="button" id="park-duplicate-edit-btn" class="btn btn-sm btn-outline" style="display: none; border-color: #ef4444; color: #b91c1c; background: #ffffff; font-weight: 700; white-space: nowrap;">
+                                <i class="fa-solid fa-pen-to-square"></i> Edit Existing Park
+                            </button>
+                        </div>
                     </div>
 
                     <div class="modal-cards-layout" style="display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 1.25rem; align-items: start;">
@@ -6291,10 +6314,18 @@ NOTIFY pgrst, 'reload schema';</pre>
                                 <div class="form-section-body" style="display: flex; flex-direction: column; gap: 0.85rem;">
                                     
                                     <div class="form-group" style="margin-bottom: 0;">
-                                        <label>Park Name <span class="req-star" style="color: #ef4444; font-weight: 700;">*</span></label>
+                                        <label for="parkName">Park Name <span class="req-star" style="color: #ef4444; font-weight: 700;">*</span></label>
                                         <div class="input-prefix-box">
                                             <span class="input-prefix-icon"><i class="fa-solid fa-industry"></i></span>
                                             <input type="text" id="parkName" class="form-control" required placeholder="e.g. Subang Hi-Tech">
+                                        </div>
+                                    </div>
+
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label for="parkAlternativeName">Alternative Park <span style="font-weight: normal; color: var(--text-muted); font-size: 0.76rem;">(Optional — separate multiple with commas)</span></label>
+                                        <div class="input-prefix-box">
+                                            <span class="input-prefix-icon"><i class="fa-solid fa-tags"></i></span>
+                                            <input type="text" id="parkAlternativeName" class="form-control" placeholder="e.g. UEP Industrial Park, Taman Perindustrian UEP">
                                         </div>
                                     </div>
 
@@ -7339,8 +7370,8 @@ NOTIFY pgrst, 'reload schema';</pre>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/supabase-client.js?v=53"></script>
     <script src="js/property-map.js?v=14"></script>
-    <script src="js/dashboard.js?v=150"></script>
-    <script src="js/dashboard-agents.js?v=12"></script>
+    <script src="js/dashboard.js?v=155"></script>
+    <script src="js/dashboard-agents.js?v=13"></script>
     <script src="js/dashboard-ux.js?v=1"></script>
 </body>
 </html>

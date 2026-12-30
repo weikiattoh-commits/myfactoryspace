@@ -41,6 +41,17 @@ const {
     renderSsrPage
 } = require('./_ssr-layout');
 
+function extractAltSlugFromReq(req) {
+    const queryAlt = req.query && req.query.alt ? String(req.query.alt) : '';
+    if (queryAlt) return slugify(queryAlt);
+    try {
+        const u = new URL(req.url || '/', SITE_ORIGIN);
+        const qp = u.searchParams.get('alt');
+        if (qp) return slugify(qp);
+    } catch (_) {}
+    return '';
+}
+
 function extractSlugFromReq(req) {
     const querySlug = req.query && req.query.slug ? String(req.query.slug) : '';
     if (querySlug) return slugify(querySlug);
@@ -168,6 +179,7 @@ async function handler(req, res) {
     }
 
     const reqSlug = extractSlugFromReq(req);
+    const reqAltSlug = extractAltSlugFromReq(req);
     const catalog = await loadCatalogData();
     const { properties, parks, agents, branding, supabaseLoaded } = catalog;
     const dateInfo = getCurrentMonthYear();
@@ -204,15 +216,54 @@ async function handler(req, res) {
     const profile = matchedEntry.profile;
     const dbPark = matchedEntry.dbPark;
     const parkName = matchedEntry.name;
-    const displayName = matchedEntry.displayName;
+    const baseDisplayName = matchedEntry.displayName;
     const city = matchedEntry.city;
     const citySlug = matchedEntry.citySlug;
     const section = matchedEntry.section;
     const canonicalSlug = matchedEntry.slug;
-    const canonicalUrl = `${SITE_ORIGIN}/parks/${canonicalSlug}`;
 
-    const parkListings = [...matchedEntry.activeListings]
+    const allParkListings = [...matchedEntry.activeListings]
         .sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
+
+    // Optional ?alt=<slug> view for Alternative Parks with their own filtered listings & technical specs
+    let activeAltParkName = '';
+    if (reqAltSlug) {
+        const altCandidates = [];
+        const addAltCandidate = (raw) => {
+            if (!raw) return;
+            String(raw).split(/[,;\n]+/).forEach(s => {
+                const c = s.trim();
+                if (c) altCandidates.push(c);
+            });
+        };
+        if (dbPark) addAltCandidate(dbPark.alternative_park || (dbPark.specs && dbPark.specs.alternativePark));
+        for (const pk of parks) {
+            if (pk && !pk.hidden && pk.name && parksMatchLoose(pk.name, parkName)) {
+                addAltCandidate(pk.alternative_park || (pk.specs && pk.specs.alternativePark));
+            }
+        }
+        for (const item of allParkListings) {
+            addAltCandidate(item && item.alternativePark);
+        }
+        activeAltParkName = altCandidates.find(c => slugify(c) === reqAltSlug) || '';
+    }
+
+    const filteredAltListings = activeAltParkName
+        ? allParkListings.filter(item => {
+            const rawAlt = String((item && item.alternativePark) || '').trim();
+            if (!rawAlt) return false;
+            return rawAlt.split(/[,;\n]+/).some(part => slugify(part.trim()) === reqAltSlug);
+        })
+        : [];
+    const parkListings = activeAltParkName && filteredAltListings.length > 0
+        ? filteredAltListings
+        : allParkListings;
+    const displayName = activeAltParkName
+        ? `${activeAltParkName} @ ${parkName}`
+        : baseDisplayName;
+    const canonicalUrl = activeAltParkName
+        ? `${SITE_ORIGIN}/parks/${canonicalSlug}?alt=${encodeURIComponent(reqAltSlug)}`
+        : `${SITE_ORIGIN}/parks/${canonicalSlug}`;
 
     const sameCityAlternatives = parkListings.length === 0
         ? activeAll
@@ -285,7 +336,9 @@ async function handler(req, res) {
         ? 'index, follow, max-image-preview:large, max-snippet:-1'
         : 'noindex, follow';
 
-    const facts = profile ? profile.facts : buildDynamicFactsFromListings(parkListings, section, city);
+    const facts = activeAltParkName
+        ? buildDynamicFactsFromListings(parkListings, section, city)
+        : (profile ? profile.facts : buildDynamicFactsFromListings(parkListings, section, city));
 
     const factLabels = {
         developer: 'Developer',
@@ -357,6 +410,33 @@ async function handler(req, res) {
         }
     ];
 
+    const rawDbAltPark = String(
+        (dbPark && (dbPark.alternative_park || (dbPark.specs && dbPark.specs.alternativePark))) || ''
+    ).trim();
+    const dbAltNames = rawDbAltPark
+        ? rawDbAltPark.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean)
+        : [];
+    const propAltNames = [];
+    for (const item of parkListings) {
+        const rawPropAlt = String((item && item.alternativePark) || '').trim();
+        if (!rawPropAlt) continue;
+        rawPropAlt.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean).forEach(v => propAltNames.push(v));
+    }
+    const altNameSet = new Set();
+    const effectiveAltNames = [];
+    for (const candidate of [
+        ...dbAltNames,
+        ...propAltNames,
+        ...((profile && Array.isArray(profile.altNames)) ? profile.altNames : [])
+    ]) {
+        const clean = String(candidate || '').trim();
+        const key = clean.toLowerCase();
+        if (clean && key !== parkName.toLowerCase() && !altNameSet.has(key)) {
+            altNameSet.add(key);
+            effectiveAltNames.push(clean);
+        }
+    }
+
     const jsonLdGraph = [
         {
             '@type': 'RealEstateAgent',
@@ -379,7 +459,7 @@ async function handler(req, res) {
             '@type': 'Place',
             '@id': `${canonicalUrl}#place`,
             name: displayName,
-            alternateName: (profile && profile.altNames) || [parkName],
+            alternateName: effectiveAltNames.length > 0 ? effectiveAltNames : [parkName],
             description: (profile && profile.summary) || metaDesc,
             image: parkPhotos.length > 0 ? parkPhotos.slice(0, 5) : [heroBgImage],
             address: {
@@ -599,7 +679,7 @@ async function handler(req, res) {
                     </div>
                     <h1 class="location-hero-title">${escapeHtml(displayName)} — Factory &amp; Warehouse For Sale &amp; Rent</h1>
                     <p class="location-hero-tagline">${escapeHtml((profile && profile.tagline) || `Verified factories and corporate warehouses in ${displayName}, ${city}, Selangor.`)}</p>
-                    ${profile && Array.isArray(profile.altNames) && profile.altNames.length ? `<p class="hero-alt-names">Also searched as: <strong>${escapeHtml(profile.altNames.join(' · '))}</strong></p>` : ''}
+                    ${effectiveAltNames.length > 0 ? `<p class="hero-alt-names">Also searched as: <strong>${escapeHtml(effectiveAltNames.join(' · '))}</strong></p>` : ''}
                 </div>
                 <div class="loc-hero-actions">
                     <a href="#available-units" class="loc-hero-btn-primary">
@@ -679,32 +759,59 @@ async function handler(req, res) {
                 <article class="seo-article-card">
                     <div class="seo-article-title">
                         <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
-                        <span>Strategic Industrial Profile — ${escapeHtml(parkName)}</span>
+                        <span>Strategic Industrial Profile — ${escapeHtml(activeAltParkName || parkName)}</span>
                     </div>
                     <div class="seo-article-body">
-                        <p>${escapeHtml((profile && profile.summary) || (dbPark && dbPark.remarks) || `${displayName} is an established industrial hub in ${section}, ${city}, Selangor with convenient Klang Valley expressway connectivity.`)}</p>
-                        ${profile && Array.isArray(profile.highlights) && profile.highlights.length ? `
+                        ${(() => {
+                            if (!activeAltParkName) {
+                                return `<p>${escapeHtml((profile && profile.summary) || (dbPark && dbPark.remarks) || `${displayName} is an established industrial hub in ${section}, ${city}, Selangor with convenient Klang Valley expressway connectivity.`)}</p>`;
+                            }
+                            const matchedAltDbPark = parks.find(pk =>
+                                pk && !pk.hidden && pk.name && parksMatchLoose(pk.name, parkName) &&
+                                String(pk.alternative_park || (pk.specs && pk.specs.alternativePark) || '')
+                                    .split(/[,;\n]+/).some(part => slugify(part.trim()) === reqAltSlug)
+                            );
+                            const altRemarks = matchedAltDbPark && matchedAltDbPark.remarks ? String(matchedAltDbPark.remarks).trim() : '';
+                            if (altRemarks) return `<p>${escapeHtml(altRemarks)}</p>`;
+                            const altBits = [];
+                            altBits.push(`${activeAltParkName} is a dedicated industrial pocket within ${parkName}, ${city}, Selangor.`);
+                            if (facts.propertyType) altBits.push(`Featured asset type${parkListings.length > 1 ? 's' : ''}: ${facts.propertyType}${facts.tenure ? ` (${facts.tenure})` : ''}.`);
+                            if (facts.landArea || facts.builtUp) {
+                                const areaParts = [facts.landArea ? `land area ${facts.landArea}` : '', facts.builtUp ? `built-up ${facts.builtUp}` : ''].filter(Boolean);
+                                altBits.push(`Typical specifications cover ${areaParts.join(' and ')}.`);
+                            }
+                            if (priceSummary.summaryText) altBits.push(`Current market guide: ${priceSummary.summaryText}.`);
+                            return `<p>${escapeHtml(altBits.join(' '))}</p>`;
+                        })()}
+                        ${!activeAltParkName && profile && Array.isArray(profile.highlights) && profile.highlights.length ? `
                             <ul class="ssr-highlights-list">
                                 ${profile.highlights.map(h => `<li>${escapeHtml(h)}</li>`).join('')}
                             </ul>` : ''}
-                        ${profile && profile.bmSummary ? `
+                        ${!activeAltParkName && profile && profile.bmSummary ? `
                             <div class="ssr-bm-box">
                                 <strong>Ringkasan Bahasa Melayu (${escapeHtml(dateInfo.bm)}):</strong> ${escapeHtml(profile.bmSummary)}
                             </div>` : ''}
-                        ${profile && Array.isArray(profile.suitableFor) && profile.suitableFor.length ? `
+                        ${(() => {
+                            const altSuitable = activeAltParkName
+                                ? Array.from(new Set(parkListings.flatMap(it => Array.isArray(it.suitableFor) ? it.suitableFor : []).filter(Boolean)))
+                                : ((profile && Array.isArray(profile.suitableFor)) ? profile.suitableFor : []);
+                            const tags = altSuitable.length > 0 ? altSuitable : ((profile && Array.isArray(profile.suitableFor)) ? profile.suitableFor : []);
+                            if (!tags.length) return '';
+                            return `
                             <div style="margin-top:0.95rem">
                                 <div style="font-size:0.75rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#64748b;margin-bottom:0.4rem">Ideal Industrial Operations</div>
                                 <div class="ssr-suitable-tags">
-                                    ${profile.suitableFor.map(s => `<span class="ssr-suitable-pill"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>${escapeHtml(s)}</span></span>`).join('')}
+                                    ${tags.map(s => `<span class="ssr-suitable-pill"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>${escapeHtml(s)}</span></span>`).join('')}
                                 </div>
-                            </div>` : ''}
+                            </div>`;
+                        })()}
                     </div>
                 </article>
 
                 <div class="ssr-spec-card">
                     <div class="seo-article-title" style="margin-bottom:0.65rem">
                         <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
-                        <span>Technical Specifications</span>
+                        <span>Technical Specifications${activeAltParkName ? ` — ${escapeHtml(activeAltParkName)}` : ''}</span>
                     </div>
                     <table class="ssr-spec-table">
                         <tbody>${factRowsHtml}</tbody>
